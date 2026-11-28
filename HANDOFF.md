@@ -23,7 +23,20 @@ am 2026-11-28 entfernt; sie liegen weiter auf `main`.
 - App-Sperre (`AppLock.swift`): Face ID / Touch ID / Gerätecode, sperrt nach 30 s im Hintergrund; Schalter in den Einstellungen.
 - Alles ungetestet auf Geräten. Wenn "Nachrichten" einen Fehler zeigt: Text nennt die Stufe (Schlüssel, RSA, Handshake, Nachrichten).
 
+## Stand 2026-11-28 (abends): Unterricht + Widget (ungebaut, ungetestet)
+- Tab "Unterricht" (`Learn.swift`): Hausaufgaben (aus `meinunterricht.php`, `tr.printable` mit `.realHomework`, offen/erledigt),
+  Lerngruppen (`lerngruppen.php`, `#LGs`) und Klausuren (`#klausuren`). Parser sind Ports aus liblanis; nur lesen.
+  Sechs Tabs: iPhone zeigt den sechsten unter "Mehr".
+- Widget (`Widget/ScheduleWidget.swift`, Target `ScheduleWidget`): Small, Medium, Sperrbildschirm (rechteckig, Inline). Zeigt Jetzt / Als Nächstes / danach.
+  Daten: `WidgetSync.swift` baut wie die Android-App einen Feed (14 Tage, G/U-Woche, eigene Stunden, Vertretungen) und schreibt ihn
+  als `feed.json` in die App-Gruppe `group.de.palexi.schulportal` (`Shared/SharedFeed.swift`). Das Widget lädt sich selbst zu jedem Stundenwechsel neu,
+  der Feed wird nur beim Öffnen der App aktualisiert (kein Hintergrundabruf).
+- Risiko App-Gruppe: Der CI-Build ist unsigniert. Deshalb bettet ein Schritt per `ldid` die Entitlements ein (`continue-on-error`).
+  AltStore schreibt die umbenannte Gruppe in `ALTAppGroups` der Info.plist (wird in `SharedStore.groupID` gelesen). Ob das mit
+  AltStore/Sideloadly und einer kostenlosen Apple-ID klappt, ist ungetestet. Ohne Gruppe zeigt das Widget einen Hinweis, die Einstellungen ebenfalls.
+- Wenn der Build am Widget scheitert: Target `ScheduleWidget` in `project.yml` und der `ldid`-Schritt in `ios.yml` sind die ersten Verdächtigen.
+
 ## Noch offen
-- Nachrichten schreiben/antworten, Unterricht, Dateispeicher, Lerngruppen, Widgets, Benachrichtigungen im Hintergrund.
+- Nachrichten schreiben/antworten, Kursmappen-Details, Dateispeicher, Benachrichtigungen im Hintergrund, Widget-Aktualisierung im Hintergrund.
 - Aussehen-Einstellungen wie auf Android (Farben, Kachel-Layout) fehlen.
 - Alles ungetestet auf Geräten; es gibt keinen lokalen Swift-Compiler (CI ist der Compiler).

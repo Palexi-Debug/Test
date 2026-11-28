@@ -33,6 +33,14 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION=${{ env.BUILD_ID }} build
+      - name: App-Gruppe (Entitlements) für das Widget einbetten
+        continue-on-error: true
+        run: |
+          brew install ldid
+          cd ios-swift
+          APP=build/Build/Products/Release-iphoneos/Schulportal.app
+          ldid -SSchulportal.entitlements "$APP/Schulportal"
+          ldid -SWidgetConfig/ScheduleWidget.entitlements "$APP/PlugIns/ScheduleWidget.appex/ScheduleWidget"
       - name: Unsigniertes IPA (iPhone + iPad)
         run: |
           cd ios-swift

@@ -68,6 +68,10 @@ struct Snapshot: Codable {
     var eventsAt: Date?
     var messages: [MessageHeader]?
     var messagesAt: Date?
+    var groups: [StudyGroup]?
+    var exams: [GroupExam]?
+    var homework: [HomeworkItem]?
+    var learnAt: Date?
 }
 
 enum PortalError: LocalizedError {

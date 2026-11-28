@@ -136,6 +136,8 @@ struct RootView: View {
                 .tabItem { Label("Nachrichten", systemImage: "bubble.left.and.bubble.right") }
             EventsView()
                 .tabItem { Label("Termine", systemImage: "calendar.badge.clock") }
+            LearnView()
+                .tabItem { Label("Unterricht", systemImage: "book") }
         }
     }
 }
@@ -450,13 +452,19 @@ struct SettingsView: View {
                         }))
                     if let e = lockError { Text(e).font(.footnote).foregroundColor(.red) }
                 }
+                Section("Widget") {
+                    Text(SharedStore.available
+                         ? "Homescreen-Widget „Stundenplan“: Widget hinzufügen (Home- oder Sperrbildschirm). Die Daten kommen aus der App und werden beim Öffnen der App aktualisiert."
+                         : "Die App-Gruppe ist nicht verfügbar, das Widget kann keine Daten lesen. Beim Installieren per AltStore sollte sie automatisch angelegt werden.")
+                        .font(.footnote).foregroundColor(.secondary)
+                }
                 Section("App") {
                     LabeledContent("Build", value: "\(Updater.currentBuild)")
                     Button("Nach Updates suchen") { Task { await model.checkForUpdate() } }
                     if let t = model.updateText { Text(t).font(.footnote).foregroundColor(.secondary) }
                 }
                 Section {
-                    Text("Eigene iOS-App (SwiftUI) – iPhone und iPad. Inoffizieller Open-Source-Client für die Philipp-Reis-Schule. Enthalten: Heute, Stundenplan, Vertretungen, Nachrichten (lesen), Termine, App-Sperre.")
+                    Text("Eigene iOS-App (SwiftUI) – iPhone und iPad. Inoffizieller Open-Source-Client für die Philipp-Reis-Schule. Enthalten: Heute, Stundenplan, Vertretungen, Nachrichten (lesen), Termine, Unterricht (Hausaufgaben, Lerngruppen, Klausuren), Homescreen-Widget, App-Sperre.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }

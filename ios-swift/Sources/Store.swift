@@ -90,6 +90,7 @@ final class AppModel: ObservableObject {
     func logout() {
         Keychain.delete()
         Cache.clear()
+        WidgetSync.clear()
         creds = nil
         snapshot = Snapshot()
         message = nil
@@ -140,7 +141,19 @@ final class AppModel: ObservableObject {
             snapshot.messagesAt = Date()
         } catch { problems.append("Nachrichten: \(error.localizedDescription)") }
 
+        do {
+            let g = try LearnParsers.studyGroups(html: try await client.studyGroupsHTML())
+            snapshot.groups = g.groups
+            snapshot.exams = g.exams
+        } catch { problems.append("Lerngruppen: \(error.localizedDescription)") }
+
+        do {
+            snapshot.homework = try LearnParsers.homework(html: try await client.lessonsHTML())
+            snapshot.learnAt = Date()
+        } catch { problems.append("Hausaufgaben: \(error.localizedDescription)") }
+
         Cache.save(snapshot)
+        WidgetSync.push(snapshot)
         message = problems.isEmpty ? nil : problems.joined(separator: "\n")
     }
 
