@@ -56,3 +56,13 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Beim Loslassen animiert die Kachel von der Live-Größe auf die eingerastete Größe (`AnimatedPositioned`, Dauer 0 während des Ziehens, sonst 350 ms). Abbruch → keine Änderung.
 - Gespeichert wird weiter nur das eingerastete `TileSpan` (`dashboard-tile-spans`).
 - Auf Gerät testen: Ruckeln beim Neuanordnen, ob die Seite beim Ziehen nicht mitscrollt, kleine Kacheln (Inhalt kann beim Schrumpfen kurz überlaufen).
+
+## Stand 2026-11-29 (später): Startseite wie auf iOS (ungebaut, ungetestet)
+- **Ausgeblendete Kacheln** liegen beim Bearbeiten nicht mehr abgedunkelt im Raster, sondern in einer **unteren Leiste** ("Ausgeblendet – zum Einblenden tippen:", Chips mit Symbol und Name,
+  `_hiddenBar`). Tippen blendet die Kachel wieder ein, das Auge-Symbol auf der Kachel blendet sie aus. Die Leiste sitzt über der Navigationsleiste (Spalte im Scaffold-Body).
+- **Inhalt auf Kacheln (optional, wie iPad):** `_TileContent` zeigt für `substitutions` (heutige Vertretungen), `timetable` (heutige Stunden, G/U-Woche beachtet, ohne eigene/ausgeblendete Stunden),
+  `calendar` (nächste Termine), `lessons` (offene Hausaufgaben), `study-groups` (anstehende Klausuren) Zeilen direkt in der Kachel. Daten kommen live aus dem Parser
+  (`stream` + `latestResponse`, bei fehlenden Daten wird einmal `fetchData()` angestoßen). Schalter je Kachel ("Inhalt anzeigen" im Kachel-Dialog, setzt eine 1×1-Kachel auf 2×2)
+  und global im Layout-Dialog ("Inhalte auf den Kacheln"). Gilt erst ab Größe 2×1; gespeichert in `dashboard-content`.
+- Der Zugriff auf die Parser ist bewusst `dynamic` + try/catch, damit eine fehlende/andere Kontoart die Startseite nicht zum Absturz bringt.
+- Releases: siehe README (Abschnitt "Releases"): `[no-release]`, manueller Lauf = nur Artifact, Workflow "Releases aufräumen".
