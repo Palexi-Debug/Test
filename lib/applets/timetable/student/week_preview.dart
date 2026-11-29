@@ -77,7 +77,7 @@ class _WeekPreviewPageState extends State<WeekPreviewPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const title = 'Stundenplan als Bild'
+    const title = 'Stundenplan als Bild';
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
