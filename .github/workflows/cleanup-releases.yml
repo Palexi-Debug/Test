@@ -1,0 +1,51 @@
+name: Releases aufräumen
+
+# Manuell starten (Actions > Releases aufräumen > Run workflow).
+# Löscht alte Releases (samt Tag) je Update-Kanal und behält nur die neuesten.
+# Standard ist ein Probelauf: es wird nur aufgelistet, nichts gelöscht.
+on:
+  workflow_dispatch:
+    inputs:
+      probelauf:
+        description: 'Probelauf (nichts löschen, nur anzeigen)'
+        type: boolean
+        default: true
+      behalte_android:
+        description: 'Android (build-N): neueste behalten (der Update-Dialog zeigt max. 25)'
+        default: '25'
+      behalte_andere:
+        description: 'iOS, macOS, Windows, Garmin: je Kanal neueste behalten'
+        default: '5'
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Alte Releases je Kanal bestimmen und löschen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PROBE: ${{ inputs.probelauf }}
+          KEEP_ANDROID: ${{ inputs.behalte_android }}
+          KEEP_OTHER: ${{ inputs.behalte_andere }}
+        run: |
+          gh release list --limit 500 --json tagName,createdAt > releases.json
+          for prefix in build ios macos windows garmin; do
+            keep="$KEEP_OTHER"
+            [ "$prefix" = "build" ] && keep="$KEEP_ANDROID"
+            # neueste zuerst; alles ab Platz keep+1 ist alt
+            old=$(jq -r --arg p "$prefix-" --argjson k "$keep" \
+              '[.[] | select(.tagName | startswith($p))] | sort_by(.createdAt) | reverse | .[$k:] | .[].tagName' releases.json)
+            total=$(jq -r --arg p "$prefix-" '[.[] | select(.tagName | startswith($p))] | length' releases.json)
+            echo "== $prefix: $total Releases, behalte $keep"
+            for tag in $old; do
+              if [ "$PROBE" = "true" ]; then
+                echo "   würde löschen: $tag"
+              else
+                echo "   lösche: $tag"
+                gh release delete "$tag" --cleanup-tag --yes
+              fi
+            done
+          done

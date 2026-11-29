@@ -25,3 +25,11 @@ Gebaut wird ausschließlich per GitHub Actions. Jede Plattform hat einen eigenen
 
 Die Apps suchen unter Einstellungen → Version nach Updates im jeweils eigenen Kanal.
 Übergabe-Notizen: `HANDOFF.md`.
+
+
+## Releases
+
+- Jede Plattform hat ihren Kanal (Tag `build-N`, `ios-N`, `macos-N`, `windows-N`, `garmin-N`). Ein Push auf den Branch baut **und** veröffentlicht.
+- **Nur bauen, nicht veröffentlichen:** Workflow von Hand starten (Actions > Workflow > Run workflow, Ergebnis als Artifact) oder `[no-release]` in die Commit-Nachricht schreiben. `[skip ci]` baut gar nicht.
+- Die Release-Notizen sind die Commit-Nachricht ohne Trailer (`Co-Authored-By`, `Claude-Session`) und ohne `[skip ci]`/`[no-release]`. Die Android-App zeigt sie im Update-Dialog.
+- **Aufräumen:** Actions > "Releases aufräumen" (Probelauf ist voreingestellt). Behält je Kanal die neuesten Releases (Android 25, die anderen 5) und löscht den Rest samt Tag.
