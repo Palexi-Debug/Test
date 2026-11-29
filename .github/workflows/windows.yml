@@ -38,13 +38,15 @@ jobs:
           path: Schulportal-Windows.zip
 
       - name: Als eigener Update-Kanal veröffentlichen (windows-N)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[no-release]')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          MSG: ${{ github.event.head_commit.message }}
         run: |
           TAG="windows-${{ env.BUILD_ID }}"
           F="Schulportal-Windows-build${{ env.BUILD_ID }}.zip"
           cp Schulportal-Windows.zip "$F"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "windows ${{ env.BUILD_ID }}" --notes "Test-Build für windows"
+          NOTES=$(printf '%s\n' "$MSG" | grep -viE '^(Co-Authored-By|Claude-Session):' | sed -E 's/ ?\[(skip ci|no-release)\]//g') || true
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "windows ${{ env.BUILD_ID }}" --notes "$NOTES"$'\n\n'"Flutter-Test-Build für Windows (zip entpacken, Schulportal.exe starten)."
           gh release upload "$TAG" "$F" --clobber
