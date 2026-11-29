@@ -181,6 +181,19 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
               screen: (context) async =>
                   context.push(SettingsDeepLinks.timetable),
             ),
+          if (_supports(Applets.lessons) &&
+              (ref.read(activeAccountProvider)?.accountType ??
+                      AccountType.student) ==
+                  AccountType.student)
+            SettingsTile(
+              title: (context) => 'Mein Unterricht',
+              subtitle: (context) async =>
+                  'Übersicht, Hausaufgaben und Fehlstunden auf einen Blick',
+              icon: Icons.school_rounded,
+              routePath: SettingsDeepLinks.myLessons,
+              screen: (context) async =>
+                  context.push(SettingsDeepLinks.myLessons),
+            ),
           if (_supports(Applets.calendar))
             SettingsTile(
               title: (context) => AppLocalizations.of(context).calendarExport,
