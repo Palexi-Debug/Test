@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lanis/applets/definitions.dart';
 import 'package:lanis/applets/lessons/routes.dart';
-import 'package:lanis/applets/lessons/student/lessons_student_view.dart';
+import 'package:lanis/applets/lessons/student/my_lessons_page.dart';
 import 'package:lanis/applets/lessons/teacher/lessons_teacher_view.dart';
 import 'package:lanis/generated/l10n.dart';
 import 'package:lanis/l10n/account_type_ui.dart';
@@ -23,7 +23,7 @@ final lessonsDefinition = AppletDefinition(
   refreshInterval: const Duration(minutes: 15),
   bodyBuilder: (context, accountType, openDrawerCb) {
     if (accountType == AccountType.student) {
-      return LessonsStudentView(openDrawerCb: openDrawerCb);
+      return LessonsStudentHome(openDrawerCb: openDrawerCb);
     } else if (accountType == AccountType.teacher) {
       return LessonsTeacherView(openDrawerCb: openDrawerCb);
     }

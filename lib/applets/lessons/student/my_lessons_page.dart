@@ -3,17 +3,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lanis/applets/lessons/definition.dart';
+import 'package:lanis/applets/lessons/student/lessons_student_view.dart';
 import 'package:lanis/applets/lessons/student/attendances.dart'
     show getCombinedAttendances;
 import 'package:lanis/widgets/combined_applet_builder.dart';
 import 'package:lanis/widgets/format_text.dart';
 import 'package:liblanis/liblanis.dart';
 
+/// Einstellung: neues Unterricht-UI statt der klassischen Kursliste.
+const String newLessonsUiKey = 'new-lessons-ui';
+
+/// Startseite des Unterricht-Bereichs für Schüler: je nach Einstellung
+/// das neue "Mein Unterricht" oder die klassische Ansicht.
+class LessonsStudentHome extends ConsumerWidget {
+  final Function? openDrawerCb;
+  const LessonsStudentHome({super.key, this.openDrawerCb});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on =
+        ref.watch(sharedOverAccountSettingsProvider).getString(newLessonsUiKey) ==
+        '1';
+    if (on) return MyLessonsPage(openDrawerCb: openDrawerCb);
+    return LessonsStudentView(openDrawerCb: openDrawerCb);
+  }
+}
+
 /// "Mein Unterricht": übersichtlicher als die normale Kursliste.
 /// Drei Reiter: Übersicht, Hausaufgaben, Anwesenheit (Fehlstunden).
 /// Erreichbar über Einstellungen → Mein Unterricht.
 class MyLessonsPage extends ConsumerWidget {
-  const MyLessonsPage({super.key});
+  final Function? openDrawerCb;
+  const MyLessonsPage({super.key, this.openDrawerCb});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,6 +50,7 @@ class MyLessonsPage extends ConsumerWidget {
       showErrorAppBar: true,
       builder: (context, data, accountType, settings, updateSetting, refresh) {
         return _MyLessonsView(
+          openDrawerCb: openDrawerCb,
           lessons: data,
           onRefresh: () async {
             final r = refresh;
@@ -106,8 +128,13 @@ void _openCourse(BuildContext context, Lesson l) {
 class _MyLessonsView extends StatefulWidget {
   final Lessons lessons;
   final Future<void> Function() onRefresh;
+  final Function? openDrawerCb;
 
-  const _MyLessonsView({required this.lessons, required this.onRefresh});
+  const _MyLessonsView({
+    required this.lessons,
+    required this.onRefresh,
+    this.openDrawerCb,
+  });
 
   @override
   State<_MyLessonsView> createState() => _MyLessonsViewState();
@@ -157,6 +184,12 @@ class _MyLessonsViewState extends State<_MyLessonsView> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Mein Unterricht'),
+          leading: widget.openDrawerCb != null
+              ? IconButton(
+                  icon: const Icon(Icons.menu),
+                  onPressed: () => widget.openDrawerCb!(),
+                )
+              : null,
           bottom: TabBar(
             tabs: [
               const Tab(

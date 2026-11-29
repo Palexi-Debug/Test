@@ -159,7 +159,6 @@ abstract final class SettingsDeepLinks {
   static const calendarExport = '$base/calendar-export';
   static const timetable = '$base/timetable';
   static const substitutions = '$base/substitutions';
-  static const myLessons = '$base/my-lessons';
   static const moodle = '/common/moodle';
   static const deepLinkError = '/deep-link-error';
 }

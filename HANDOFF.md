@@ -68,7 +68,7 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Releases: siehe README (Abschnitt "Releases"): `[no-release]`, manueller Lauf = nur Artifact, Workflow "Releases aufräumen".
 
 ## Stand 2026-11-29 (abends): Mein Unterricht (ungebaut, ungetestet)
-- Einstellungen → Bereiche → "Mein Unterricht" (nur Schüler) öffnet `/common/settings/my-lessons` (`lib/applets/lessons/student/my_lessons_page.dart`).
+- Optionales neues UI: Einstellungen → Bereiche → "Neues Unterricht-Design" (nur Schüler, Schalter `new-lessons-ui`, Standard aus). Wenn an, zeigt der Unterricht-Tab `MyLessonsPage` statt `LessonsStudentView` (Weiche: `LessonsStudentHome` in `lib/applets/lessons/student/my_lessons_page.dart`, eingebunden in `definition.dart`).
 - 3 Reiter: Übersicht (Kurse mit Thema, offene HA/Fehlstunden-Symbol), Hausaufgaben (Offen/Erledigt/Alle, Checkbox speichert über `setHomework`), Anwesenheit (Quote-Ring, Kacheln je Art, Balken und Chips je Kurs, Filter "Nur mit Fehlstunden").
 - Anwesenheits-Arten: Schlüssel kleingeschrieben aus dem Parser (`anwesend`, `entschuldigt`, `fehlend` = unentschuldigt, `anwesenheitspflicht ausgesetzt`); unbekannte Schlüssel werden neutral angezeigt.
 - HTML-Reste im Thema (`&quot;`) werden in `_clean` entfernt.
