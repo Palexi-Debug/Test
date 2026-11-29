@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lanis/utils/watch_sync.dart';
 import 'package:lanis/utils/garmin_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,7 +62,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   bool _editing = false;
   Map<String, int> _colors = {};
   String? _previewId;
-  TileSpan? _previewSpan;
+  TileSpan? _previewSpan; // Zielgröße (eingerastet), nur als Vorschau
+  String? _liveId; // Kachel, deren Ecke gerade gezogen wird
+  Size? _liveSize; // stufenlose Größe unter dem Finger (px)
   Map<String, TileSpan> _spans = {}; // Größe je Kachel (Breite x Höhe)
   int _lastColumns = 2;
   Map<String, String> _names = {};
@@ -576,11 +579,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           }
           final previewRows = previewLayout?.rows ?? 0;
           final totalRows = previewRows > layout.rows ? previewRows : layout.rows;
-
           double xOf(int c) => c * (cellWidth + spacing);
           double yOf(int r) => r * (cellHeight + spacing);
           double wOf(int w) => w * cellWidth + (w - 1) * spacing;
           double hOf(int h) => h * cellHeight + (h - 1) * spacing;
+
+          final liveSize = _liveId != null ? _liveSize : null;
+          var stackHeight = totalRows * cellHeight + (totalRows - 1) * spacing;
+          if (liveSize != null && layout.placed[_liveId] != null) {
+            final bottom = yOf(layout.placed[_liveId]!.row) + liveSize.height;
+            if (bottom > stackHeight) stackHeight = bottom;
+          }
 
           Widget cell(String id) {
             final data = byId[id]!;
@@ -650,6 +659,117 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             );
           }
 
+          // Beim Ziehen der Ecke ordnen sich die anderen Kacheln live neu an
+          // (Zielgröße), die gezogene Kachel folgt dem Finger stufenlos.
+          final reflow = (previewLayout ?? layout).placed;
+          final stackIds = [
+            for (final id in shownIds)
+              if (id != _liveId) id,
+            if (_liveId != null && shownIds.contains(_liveId)) _liveId!,
+          ];
+
+          Widget positioned(String id) {
+            final isLive =
+                id == _liveId && liveSize != null && placed[id] != null;
+            final target = reflow[id]!;
+            final own = isLive ? placed[id]! : target;
+            final Widget child = isLive
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(radiusValue),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: cell(id),
+                  )
+                : cell(id);
+            return AnimatedPositioned(
+              key: ValueKey(id),
+              duration: isLive
+                  ? Duration.zero
+                  : const Duration(milliseconds: 350),
+              curve: Curves.easeInOutCubic,
+              left: xOf(own.col),
+              top: yOf(own.row),
+              width: isLive ? liveSize!.width : wOf(target.w),
+              height: isLive ? liveSize!.height : hOf(target.h),
+              child: Entrance(index: shownIds.indexOf(id), child: child),
+            );
+          }
+
+          Widget handle(String id) {
+            final p = placed[id]!;
+            final isLive = id == _liveId && liveSize != null;
+            final tp = reflow[id] ?? p;
+            final right = isLive
+                ? xOf(p.col) + liveSize!.width
+                : xOf(tp.col) + wOf(tp.w);
+            final bottom = isLive
+                ? yOf(p.row) + liveSize!.height
+                : yOf(tp.row) + hOf(tp.h);
+            return AnimatedPositioned(
+              key: ValueKey('handle-$id'),
+              duration: isLive
+                  ? Duration.zero
+                  : const Duration(milliseconds: 350),
+              curve: Curves.easeInOutCubic,
+              left: right - _ResizeHandle.size,
+              top: bottom - _ResizeHandle.size,
+              width: _ResizeHandle.size,
+              height: _ResizeHandle.size,
+              child: _ResizeHandle(
+                onDrag: (delta) {
+                  final lw = (wOf(p.w) + delta.dx)
+                      .clamp(cellWidth * 0.85, wOf(columns) + 8)
+                      .toDouble();
+                  final lh = (hOf(p.h) + delta.dy)
+                      .clamp(
+                        cellHeight * 0.85,
+                        hOf(TileSpan.maxHeight) + 8,
+                      )
+                      .toDouble();
+                  final target = TileSpan(
+                    ((lw + spacing) / (cellWidth + spacing)).round(),
+                    ((lh + spacing) / (cellHeight + spacing)).round(),
+                  ).clamped(columns);
+                  if (_liveId == id && _previewSpan != target) {
+                    HapticFeedback.selectionClick();
+                  }
+                  setState(() {
+                    _liveId = id;
+                    _liveSize = Size(lw, lh);
+                    _previewId = id;
+                    _previewSpan = target;
+                  });
+                },
+                onEnd: (commit) {
+                  final target = _previewSpan;
+                  final ok = commit && _previewId == id && target != null;
+                  setState(() {
+                    if (ok) {
+                      final t = target!;
+                      if (t.isUnit) {
+                        _spans.remove(id);
+                      } else {
+                        _spans[id] = t;
+                      }
+                    }
+                    _liveId = null;
+                    _liveSize = null;
+                    _previewId = null;
+                    _previewSpan = null;
+                  });
+                  if (ok) _save();
+                },
+              ),
+            );
+          }
+
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
@@ -693,24 +813,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeOutCubic,
-                    height: shownIds.isEmpty
-                        ? 0
-                        : totalRows * cellHeight + (totalRows - 1) * spacing,
+                    height: shownIds.isEmpty ? 0 : stackHeight,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        for (var i = 0; i < shownIds.length; i++)
-                          AnimatedPositioned(
-                            key: ValueKey(shownIds[i]),
-                            duration: const Duration(milliseconds: 350),
-                            curve: Curves.easeInOutCubic,
-                            left: xOf(placed[shownIds[i]]!.col),
-                            top: yOf(placed[shownIds[i]]!.row),
-                            width: wOf(placed[shownIds[i]]!.w),
-                            height: hOf(placed[shownIds[i]]!.h),
-                            child: Entrance(index: i, child: cell(shownIds[i])),
-                          ),
-                        // Vorschau-Umrandung: so groß wird die Kachel.
+                        for (final id in stackIds) positioned(id),
+                        // Zielgröße: dorthin rastet die Kachel beim Loslassen ein.
                         if (previewLayout != null &&
                             previewLayout.placed[_previewId] != null)
                           Positioned(
@@ -721,13 +829,49 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             child: IgnorePointer(
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: scheme.primary.withValues(alpha: 0.12),
+                                  color: scheme.primary.withValues(alpha: 0.10),
                                   border: Border.all(
-                                    color: scheme.primary,
-                                    width: 3,
+                                    color: scheme.primary.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                    width: 2,
                                   ),
                                   borderRadius: BorderRadius.circular(
                                     radiusValue,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        // Live-Größe: zeigt, wie groß die Kachel gerade ist.
+                        if (liveSize != null &&
+                            _liveId != null &&
+                            placed[_liveId] != null &&
+                            _previewSpan != null)
+                          Positioned(
+                            left: xOf(placed[_liveId]!.col),
+                            top: yOf(placed[_liveId]!.row),
+                            width: liveSize.width,
+                            height: liveSize.height,
+                            child: IgnorePointer(
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.inverseSurface.withValues(
+                                      alpha: 0.88,
+                                    ),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    '${_previewSpan!.w} × ${_previewSpan!.h}',
+                                    style: TextStyle(
+                                      color: scheme.onInverseSurface,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -738,53 +882,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                         // dabei nicht mitscrollt.
                         if (_editing)
                           for (final id in shownIds)
-                            if (placed[id] != null)
-                              Positioned(
-                                key: ValueKey('handle-$id'),
-                                left: xOf(placed[id]!.col) +
-                                    wOf(placed[id]!.w) -
-                                    _ResizeHandle.size,
-                                top: yOf(placed[id]!.row) +
-                                    hOf(placed[id]!.h) -
-                                    _ResizeHandle.size,
-                                width: _ResizeHandle.size,
-                                height: _ResizeHandle.size,
-                                child: _ResizeHandle(
-                                  start: TileSpan(
-                                    placed[id]!.w,
-                                    placed[id]!.h,
-                                  ),
-                                  stepX: cellWidth + spacing,
-                                  stepY: cellHeight + spacing,
-                                  maxW: columns,
-                                  onPreview: (span) {
-                                    if (span == null) {
-                                      if (_previewId != null) {
-                                        setState(() {
-                                          _previewId = null;
-                                          _previewSpan = null;
-                                        });
-                                      }
-                                    } else if (_previewId != id ||
-                                        _previewSpan != span) {
-                                      setState(() {
-                                        _previewId = id;
-                                        _previewSpan = span;
-                                      });
-                                    }
-                                  },
-                                  onCommit: (span) {
-                                    setState(() {
-                                      if (span.isUnit) {
-                                        _spans.remove(id);
-                                      } else {
-                                        _spans[id] = span;
-                                      }
-                                    });
-                                    _save();
-                                  },
-                                ),
-                              ),
+                            if (placed[id] != null) handle(id),
                       ],
                     ),
                   ),
@@ -808,7 +906,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           children: [
             Expanded(
               child: Text(
-                'Halten und ziehen zum Verschieben · Ecke ziehen ändert Breite und Höhe · Tippen für Name, Größe, Farbe',
+                'Halten und ziehen zum Verschieben · Ecke ziehen ändert Breite und Höhe, beim Loslassen rastet die Kachel ein · Tippen für Name, Größe, Farbe',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -978,27 +1076,21 @@ class _FitLabel extends StatelessWidget {
 
 /// Zieh-Stück zum Ändern von Breite und Höhe einer Kachel (Bearbeiten-Modus).
 ///
-/// Gewinnt die Gesten-Arena sofort ([EagerGestureRecognizer]), damit weder die
+/// Wie im iOS-Kontrollzentrum folgt die Kachel dem Finger stufenlos; die Seite
+/// berechnet daraus die Live-Größe und die Zielgröße zum Einrasten. Das Stück
+/// gewinnt die Gesten-Arena sofort ([EagerGestureRecognizer]), damit weder die
 /// Seite mitscrollt noch das Verschieben der Kachel dazwischenfunkt; die
 /// Bewegung wird über rohe Zeiger-Ereignisse gelesen.
 class _ResizeHandle extends StatefulWidget {
   static const double size = 52;
 
-  final TileSpan start;
-  final double stepX;
-  final double stepY;
-  final int maxW;
-  final ValueChanged<TileSpan?> onPreview;
-  final ValueChanged<TileSpan> onCommit;
+  /// Gesamte Bewegung seit dem Aufsetzen des Fingers (Pixel).
+  final ValueChanged<Offset> onDrag;
 
-  const _ResizeHandle({
-    required this.start,
-    required this.stepX,
-    required this.stepY,
-    required this.maxW,
-    required this.onPreview,
-    required this.onCommit,
-  });
+  /// Finger gehoben (true) oder Geste abgebrochen (false).
+  final ValueChanged<bool> onEnd;
+
+  const _ResizeHandle({required this.onDrag, required this.onEnd});
 
   @override
   State<_ResizeHandle> createState() => _ResizeHandleState();
@@ -1007,16 +1099,6 @@ class _ResizeHandle extends StatefulWidget {
 class _ResizeHandleState extends State<_ResizeHandle> {
   Offset _delta = Offset.zero;
   bool _active = false;
-  TileSpan? _last;
-
-  TileSpan _target() {
-    final dw = (_delta.dx / widget.stepX).round();
-    final dh = (_delta.dy / widget.stepY).round();
-    return TileSpan(
-      widget.start.w + dw,
-      widget.start.h + dh,
-    ).clamped(widget.maxW);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1035,29 +1117,23 @@ class _ResizeHandleState extends State<_ResizeHandle> {
         onPointerDown: (_) {
           _delta = Offset.zero;
           _active = true;
-          _last = widget.start;
           // Umrandung erscheint sofort, solange der Pfeil gedrückt ist.
-          widget.onPreview(widget.start);
+          widget.onDrag(Offset.zero);
         },
         onPointerMove: (e) {
           if (!_active) return;
           _delta += e.delta;
-          final t = _target();
-          if (t != _last) {
-            _last = t;
-            widget.onPreview(t);
-          }
+          widget.onDrag(_delta);
         },
         onPointerUp: (_) {
           if (!_active) return;
           _active = false;
-          final t = _target();
-          widget.onPreview(null);
-          if (t != widget.start) widget.onCommit(t);
+          widget.onEnd(true);
         },
         onPointerCancel: (_) {
+          if (!_active) return;
           _active = false;
-          widget.onPreview(null);
+          widget.onEnd(false);
         },
         child: Align(
           alignment: Alignment.bottomRight,

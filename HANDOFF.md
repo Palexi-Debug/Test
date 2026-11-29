@@ -46,3 +46,13 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - **Homescreen-Widget (Android):** `ScheduleWidgetProvider.kt` + `res/layout/schedule_widget.xml`, `res/xml/schedule_widget_info.xml`, Receiver im Manifest. Die App schickt den Wochenplan als JSON über den Kanal `de.palexi.schulportal/widget` (`lib/utils/schedule_widget.dart`, aufgerufen aus der Stundenplan-Ansicht), das Widget rechnet die laufende/nächste Stunde selbst aus (Aktualisierung alle 30 Min. und bei jedem Öffnen des Stundenplans). Klick öffnet die App. Hinweis: Plan kommt nur, wenn der Stundenplan (aktuelle Woche) geöffnet wurde.
 - **Nicht umgesetzt:** Garmin-Freunde-Sync / eigene Stunden auf der Uhr (braucht neue Nachrichtenstruktur + neue .prg).
 - Build-Status: nach dem Push in GitHub Actions prüfen.
+
+## Stand 2026-11-29: Startseite wie das iOS-Kontrollzentrum (ungebaut, ungetestet)
+- **Größenziehen stufenlos** (`dashboard_page.dart`, `_ResizeHandle`): Die Kachel folgt dem Finger pixelgenau (Live-Größe, `_liveId`/`_liveSize`),
+  mit Schatten und über den anderen Kacheln. Das Zieh-Stück meldet nur die Gesamtbewegung (`onDrag(Offset)`, `onEnd(commit)`); die Seite berechnet Live-Größe
+  (zwischen 0,85 Zelle und voller Breite/Höhe) und Zielgröße (`TileSpan`, gerundet).
+- Die anderen Kacheln ordnen sich dabei **live** nach der Zielgröße neu an (`previewLayout`, animiert 350 ms). Eine Zielumrandung zeigt, wo die Kachel einrastet.
+  Ein Chip in der Kachelmitte zeigt die Zielgröße ("2 × 1"). Leichtes Haptik-Klicken (`selectionClick`), wenn die Zielgröße wechselt.
+- Beim Loslassen animiert die Kachel von der Live-Größe auf die eingerastete Größe (`AnimatedPositioned`, Dauer 0 während des Ziehens, sonst 350 ms). Abbruch → keine Änderung.
+- Gespeichert wird weiter nur das eingerastete `TileSpan` (`dashboard-tile-spans`).
+- Auf Gerät testen: Ruckeln beim Neuanordnen, ob die Seite beim Ziehen nicht mitscrollt, kleine Kacheln (Inhalt kann beim Schrumpfen kurz überlaufen).
