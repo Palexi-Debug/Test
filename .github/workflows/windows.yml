@@ -14,9 +14,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Build-Nummer (Anzahl Commits)
+      - name: Eigene Build-Nummer (windows-N, getrennt von Android)
         shell: bash
-        run: echo "BUILD_ID=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+        run: |
+          LAST=$(git ls-remote --tags origin "refs/tags/windows-*" | sed "s|.*refs/tags/windows-||" | grep -E "^[0-9]+$" | sort -n | tail -1 || true)
+          N=$(( ${LAST:-0} + 1 ))
+          echo "BUILD_ID=$N" >> "$GITHUB_ENV"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
