@@ -52,3 +52,8 @@ am 2026-11-28 entfernt; sie liegen weiter auf `main`.
 - Entfernt/ersetzt: alte `TodayView`, `EventCard`, `Fmt` und `LessonState` in `Views.swift`/`Views2.swift`.
 - Weiter offen: Nachrichten antworten, Hintergrund-Aktualisierung, Widget-Update im Hintergrund.
 - Risiko beim ersten Build: neue Dateien nie kompiliert (Dashboard: DropDelegate/Overlays; Views: `ImageRenderer.uiImage`). Wenn der Build scheitert, zuerst `Dashboard.swift` und `Views.swift` prüfen.
+
+## Stand 2026-11-29 (abends): Neuer Stundenplan (ungebaut, ungetestet)
+- `Timetable.swift`: Zeitraster nach Uhrzeit, Fachfarben (stabiler Hash), Stundenspalte aus den Portal-Zeilen, rote "Jetzt"-Linie, Entfall rot / Änderung orange.
+- iPhone: Tagesleiste mit Datum, Wischen zwischen Tagen, Zusammenfassung (Stunden, Zeitraum, Entfall/Änderungen). Knopf oben: Tag/Woche. iPad: Woche standardmäßig.
+- Tipp auf eine Stunde öffnet ein Detail-Sheet. Bildexport nutzt weiter `WeekGrid` (Views.swift).
