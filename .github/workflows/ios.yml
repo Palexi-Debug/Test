@@ -52,11 +52,13 @@ jobs:
           name: Schulportal-iOS-unsigned
           path: Schulportal-iOS-build${{ env.BUILD_ID }}.ipa
       - name: Als eigener Update-Kanal veröffentlichen (ios-N)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[no-release]')
         env:
           GH_TOKEN: ${{ github.token }}
+          MSG: ${{ github.event.head_commit.message }}
         run: |
           TAG="ios-${{ env.BUILD_ID }}"
           F="Schulportal-iOS-build${{ env.BUILD_ID }}.ipa"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "iOS ${{ env.BUILD_ID }}" --notes "Native SwiftUI-App (unsigniert, iPhone + iPad). Per AltStore/Sideloadly installieren."
+          NOTES=$(printf '%s\n' "$MSG" | grep -viE '^(Co-Authored-By|Claude-Session):' | sed -E 's/ ?\[(skip ci|no-release)\]//g') || true
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "iOS ${{ env.BUILD_ID }}" --notes "$NOTES"$'\n\n'"Native SwiftUI-App (unsigniert, iPhone + iPad). Per AltStore/Sideloadly installieren."
           gh release upload "$TAG" "$F" --clobber
