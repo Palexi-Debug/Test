@@ -78,7 +78,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MSG: ${{ github.event.head_commit.message }}
         run: |
-          TAG="garmin-${{ github.run_number }}"
+          LAST=$(git ls-remote --tags origin "refs/tags/garmin-*" | sed "s|.*refs/tags/garmin-||" | grep -E "^[0-9]+$" | sort -n | tail -1 || true)
+          N=$(( ${LAST:-0} + 1 ))
+          TAG="garmin-$N"
           NOTES=$(printf '%s\n' "$MSG" | grep -viE '^(Co-Authored-By|Claude-Session):' | sed -E 's/ ?\[(skip ci|no-release)\]//g') || true
           gh release create "$TAG" --prerelease --latest=false --title "Garmin Test $TAG" --notes "$NOTES"$'\n\n'"Venu Sq 2 Testversion. Per USB nach GARMIN/Apps kopieren." || true
           gh release upload "$TAG" Schulportal-venusq2.prg --clobber
