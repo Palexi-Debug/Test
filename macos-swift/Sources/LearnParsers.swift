@@ -145,8 +145,8 @@ enum LearnParsers {
             out.append(HomeworkItem(
                 id: entry.isEmpty ? "\(course)-\(d.timeIntervalSince1970)" : entry,
                 course: course.isEmpty ? "Unterricht" : course, date: d,
-                topic: Parsers.text(try? tr.select(".thema").first()),
-                text: Parsers.text(hw), done: done))
+                topic: ExtraParsers.unescape(Parsers.text(try? tr.select(".thema").first())),
+                text: ExtraParsers.unescape(Parsers.text(hw)), done: done))
         }
         return out.sorted { $0.date > $1.date }
     }
