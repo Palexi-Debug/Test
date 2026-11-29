@@ -1,4 +1,4 @@
-name: macOS Test-App
+name: macOS App (SwiftUI)
 
 on:
   push:
@@ -15,37 +15,40 @@ jobs:
         with:
           fetch-depth: 0
       - name: Build-Nummer (Anzahl Commits)
-        shell: bash
         run: echo "BUILD_ID=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - run: flutter config --enable-macos-desktop
-      - run: flutter create --platforms=macos --project-name lanis .
-      - name: App heißt Schulportal.app
-        shell: bash
+      - name: Neuestes Xcode wählen (für Liquid Glass / macOS-26-SDK)
         run: |
-          sed -i.bak 's/^PRODUCT_NAME = .*/PRODUCT_NAME = Schulportal/' macos/Runner/Configs/AppInfo.xcconfig
-          grep -n PRODUCT_NAME macos/Runner/Configs/AppInfo.xcconfig
-      - run: flutter pub get
-      - run: dart run intl_utils:generate
-      - run: flutter build macos --release --dart-define=BUILD_ID=${{ env.BUILD_ID }}
+          LATEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -n "$LATEST" ]; then sudo xcode-select -s "$LATEST"; fi
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+      - name: Projekt erzeugen
+        run: |
+          brew install xcodegen
+          cd macos-swift && xcodegen generate
+      - name: Bauen (universal, ad-hoc signiert)
+        run: |
+          cd macos-swift
+          xcodebuild -project Schulportal.xcodeproj -scheme Schulportal -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION=${{ env.BUILD_ID }} build
       - name: Zip
-        run: cd build/macos/Build/Products/Release && ditto -c -k --keepParent *.app "$GITHUB_WORKSPACE/Schulportal-macOS.zip"
+        run: |
+          cd macos-swift/build/Build/Products/Release
+          ditto -c -k --keepParent Schulportal.app "$GITHUB_WORKSPACE/Schulportal-macOS.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: Schulportal-macOS
           path: Schulportal-macOS.zip
-
       - name: Als eigener Update-Kanal veröffentlichen (macos-N)
         if: github.event_name == 'push'
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="macos-${{ env.BUILD_ID }}"
           F="Schulportal-macOS-build${{ env.BUILD_ID }}.zip"
           cp Schulportal-macOS.zip "$F"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "macos ${{ env.BUILD_ID }}" --notes "Test-Build für macos"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "macOS ${{ env.BUILD_ID }}" --notes "Native SwiftUI-App für macOS (ad-hoc signiert). Zip entpacken, App nach Programme ziehen, beim ersten Start Rechtsklick > Öffnen."
           gh release upload "$TAG" "$F" --clobber

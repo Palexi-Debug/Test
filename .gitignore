@@ -76,3 +76,6 @@ generated/
 # FVM Version file
 .fvmrc
 docs/
+# XcodeGen / Xcode
+macos-swift/*.xcodeproj
+macos-swift/build/

@@ -1,36 +1,36 @@
-# Schulportal-App (Philipp-Reis-Schule, ID 6110) – Übergabe
+# Übergabe – Branch `macos`
 
-Repo `Palexi-Debug/Test`. Gebaut wird NUR per GitHub Actions (kein Flutter lokal; "Analyze" ca. 2 Min, APK ca. 10 Min).
-Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders vermerkt.
+Dieser Branch enthält nur die native macOS-App (`macos-swift/`, SwiftUI), den Workflow `.github/workflows/macos.yml`,
+`LICENSE`, `README.md` und diese Datei. Die Flutter-Ordner wurden am 2026-11-29 entfernt; sie liegen weiter auf `main`
+(und auf `windows`, das weiter Flutter bleibt).
 
-## Architektur (main)
-- Flutter (Riverpod, go_router), Portal-Anbindung im vendored Paket `packages/liblanis` (Basis Lanis Mobile, eigene Anpassungen).
-- Auth: `lib/features/auth/auth_controller.dart` (Offline-Start mit Cache, Retry alle 20 s; Kontoprobleme wie Passwortwechsel/Sperre → Fehlerseite mit deutscher Meldung, `lib/utils/login_errors.dart`).
-- Session (`liblanis/session/session.dart`): aus Upstream 0.3.6 übernommen (503 = Portal down, Re-Login ohne Doppelanmeldung, robuste Menü-/Benutzerdaten), Timeouts bewusst 15 s/30 s.
-- Stundenplan-Modell: Mo–Fr bleiben auch ohne Stunden erhalten (Index = Wochentag, `weekdayIndices`).
-- Uhr-Sync: `lib/utils/watch_sync.dart` (Wear OS), `garmin_sync.dart` (Garmin, Payload mit Vertretungen + Woche `wk`).
+Gebaut wird NUR per GitHub Actions (kein lokaler Swift-Compiler; CI ist der Compiler). Release-Tag `macos-N` (N = Commit-Anzahl),
+Datei `Schulportal-macOS-buildN.zip`. Ad-hoc signiert, universal (arm64 + x86_64), macOS 13+.
 
-## UI-Struktur
-- Startseite: `lib/view/dashboard/` – Raster-Modell in `dashboard_layout.dart` (Größe je Kachel Breite×Höhe, gespeichert in `dashboard-tile-spans`; altes `dashboard-tile-sizes` wird migriert). Zieh-Stück liegt über den Kacheln (`_ResizeHandle`, Eager-Gesten, kein Scrollen beim Ziehen), grüne Umrandung der Kachel nur, solange der Zieh-Pfeil gedrückt ist, Layout-Menü per "Layout"-Knopf.
-- Einstellungen: `lib/view/settings/settings.dart`, Gruppen Darstellung / Bereiche / Geräte & Sicherheit / Speicher & App. Eigene Seite Vertretungsplan: `applets/substitutions/substitutions_settings.dart` (Vertretungen im Stundenplan, Ausfall grau, Filter).
-- Gemeinsame Bausteine: `lib/widgets/settings_widgets.dart` (Abschnittstitel, Schalter, Auswahlleiste).
-- Aussehen: Navigationsleiste wird direkt in der Vorschau per Halten+Ziehen sortiert (`AnimatedBottomBar.onReorder`). Einstellung "Animationen" (Aus/Dezent/Lebendig) steuert Übergänge, Leiste und Logo (`AppLook`).
-- Wear OS (`lib/view/wear/`): Seiten Jetzt/Heute/Vertretungen/Update, Einstellungen (Text, Scroll-Tempo, Animationen + Tempo, Startseite, Vertretungen im Plan), Cache vom Handy, ABI-getrennte Updates.
+## Stand 2026-11-29 (ungebaut, ungetestet)
+- Datenschicht aus der iOS-App übernommen (`Models`, `Parsers`, `PortalClient`, `Crypto`, `Extras`, `LearnParsers`). Keine Widget-/UIKit-Teile.
+- Seitenleiste: Heute, Stundenplan, Vertretungen, Nachrichten (lesen), Termine, Unterricht (Hausaufgaben/Lerngruppen/Klausuren), Einstellungen.
+- **Bearbeitbare Startseite** (`Dashboard.swift`): Kacheln Jetzt, Heutige Stunden, Vertretungen heute, Nächste Termine, Hausaufgaben,
+  Klausuren, Nachrichten, Woche. Größe je Kachel Breite×Höhe (1–4), Raster mit 2/3/4 Spalten je Fensterbreite, Platzierung "höchste freie Stelle".
+  "Bearbeiten": grüne Umrandung, Ziehen zum Sortieren, Pfeile, B/H ±, Eck-Griff zum Größenziehen mit Vorschau, Ausblenden/Einblenden, Zurücksetzen.
+  Gespeichert in UserDefaults (`dashboard.tiles.v1`).
+- Stundenplan: Wochenraster (Mein Plan/Alle), Vertretungen eingesetzt, Entfall abgedunkelt, "Als Bild teilen" (Speichern oder Zwischenablage, `ImageRenderer`, 3-fach).
+- Erinnerungen (`Reminders.swift`): lokale Mitteilungen am Vortag 16 Uhr und am Tag 6 Uhr für Klausuren und Termine mit Klausur/Arbeit/Test/Prüfung …;
+  Schalter "auch normale Termine". Wird bei jeder Aktualisierung neu geplant (keine Hintergrund-Aufgabe).
+- Einstellungen: Akzentfarbe, Hell/Dunkel/System, Animationen (Aus/Dezent/Lebendig), Vertretungen im Plan, Entfall abdunkeln, Erinnerungen,
+  App-Sperre (Touch ID/Passwort), Update-Suche (Tag `macos-`, öffnet die Release-Seite), Fehler melden.
+- Schlüsselbund: klassischer macOS-Schlüsselbund; schlägt er fehl, bleiben die Zugangsdaten nur bis zum App-Ende im Speicher.
+- Aktualisierung: beim Aktivieren der App, alle 15 Min. und per ⌘R.
 
-## Andere Plattformen
-- Windows/macOS: Branches `windows`/`macos`, Flutter-Test-Apps, Release `windows-N`/`macos-N` (zip, Vorabversion). Updater öffnet die Release-Seite.
-- iOS: Branch `ios`, native SwiftUI (`ios-swift/`, XcodeGen + SwiftSoup, Login/Stundenplan/Vertretungen/Update-Prüfung), unsigniertes IPA (AltStore/Sideloadly), Tag `ios-N`.
-- Garmin: Branch `garmin`, eigene Doku `garmin/HANDOFF.md`.
+## Nicht enthalten (gegenüber main)
+- Kein Uhren-Sync (Wear OS/Garmin) – bewusst.
+- Kein Desktop-Widget, kein Nachrichten-Antworten, keine Hintergrund-Erinnerungen bei geschlossener App.
+
+## Risiken beim ersten Build / Test
+- Erster CI-Lauf kann Compilerfehler zeigen (nie kompiliert). Verdächtig: `Dashboard.swift` (DropDelegate, Overlays), `Sections.swift` (`ImageRenderer`), `Theme.swift` (`glassEffect` nur mit macOS-26-SDK).
+- Gatekeeper: Zip entpacken, App nach Programme, beim ersten Start Rechtsklick → Öffnen (oder `xattr -dr com.apple.quarantine`).
+- Mitteilungen: ad-hoc signierte Apps brauchen evtl. die Freigabe in den Systemeinstellungen.
+- UA-String in `PortalClient` ist wie auf iOS (iPhone) – Parser sind damit auf iOS bestätigt.
 
 ## Offen
-- Homescreen-Widget, Klausur-/Termin-Erinnerung, Wochenvorschau, Stundenplan als Bild teilen, Änderungsliste beim Update.
-- Garmin: eigene Stunden, Freund-Sync (braucht neue .prg).
-- iOS: Nachrichten, Kalender u. a. noch nicht portiert; App-Sperre/Widgets fehlen.
-- Test auf Geräten: Kachel-Ziehen (Breite+Höhe), Leiste verschieben, Uhr-Animationen, schlechtes Netz, Nachrichten (äöüß/#), G/U am Wochenende.
-
-## Stand 2026-11-28 (Branch macos)
-- `main` eingemergt (siehe HANDOFF auf main).
-- macOS: Die App heißt jetzt `Schulportal.app` (Workflow setzt `PRODUCT_NAME` in `AppInfo.xcconfig` nach `flutter create`).
-- `lib/bridge/flutter_secret_store.dart`: Bei `errSecMissingEntitlement` (-34018, unsigniert) weicht der Secret-Store auf einen Speicher im Arbeitsspeicher aus. Der Login klappt, Zugangsdaten bleiben aber nur bis zum Beenden der App. Mit einem Apple-Zertifikat greift wieder die echte Keychain.
-- Updater: unter macOS öffnet "Update" die Release-Seite (`macos-N`-Zip) im Browser.
-- Build-Status: nach dem Push in GitHub Actions prüfen (Workflow "macOS Test-App").
+- Erst bauen und testen, dann: Nachrichten antworten, Hintergrund-Aktualisierung (LaunchAgent/Login-Item), Menüleisten-Item, Desktop-Widget.
