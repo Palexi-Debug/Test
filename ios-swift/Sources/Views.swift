@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Liquid-Glass-Design
 
@@ -60,6 +61,7 @@ struct GlassBackdrop: View {
 
 /// Schwebendes, pulsierendes Badge für die laufende Stunde.
 struct NowBadge: View {
+    @EnvironmentObject var ap: Appearance
     @State private var pulse = false
 
     var body: some View {
@@ -68,10 +70,13 @@ struct NowBadge: View {
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(Capsule().fill(Color.green))
             .foregroundColor(.white)
-            .scaleEffect(pulse ? 1.08 : 1.0)
+            .scaleEffect(pulse ? (ap.anim == .lively ? 1.14 : 1.06) : 1.0)
             .shadow(color: .green.opacity(0.55), radius: pulse ? 9 : 3)
             .onAppear {
-                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { pulse = true }
+                guard ap.anim != .off else { return }
+                withAnimation(.easeInOut(duration: ap.anim == .lively ? 0.8 : 1.3).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
             }
     }
 }
@@ -126,7 +131,7 @@ struct RootView: View {
 
     var body: some View {
         TabView {
-            TodayView()
+            NavigationStack { DashboardView() }
                 .tabItem { Label("Heute", systemImage: "sun.max") }
             TimetableView()
                 .tabItem { Label("Stundenplan", systemImage: "calendar") }
@@ -164,149 +169,72 @@ struct StatusBanner: View {
     }
 }
 
+// MARK: - Teilen (Bild)
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+/// Fester, heller Bildexport der Woche (ohne Umgebungsobjekte, damit ImageRenderer ihn zeichnen kann).
+struct WeekImageView: View {
+    let t: Timetable
+    let subs: [Substitution]
+    let own: Bool
+    let dim: Bool
+    let accent: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Stundenplan" + (t.weekBadge.isEmpty ? "" : " · \(t.weekBadge)"))
+                    .font(.title.bold())
+                Spacer()
+                Text("Philipp-Reis-Schule").foregroundColor(.secondary)
+            }
+            WeekGrid(t: t, subs: subs, own: own, flat: true, colWidth: 210, showNow: false, dim: dim)
+            Text("Rot: Entfall · Orange: Änderung · erstellt \(Fmt.long.string(from: Date()))")
+                .font(.footnote).foregroundColor(.secondary)
+        }
+        .padding(24)
+        .background(Color.white)
+        .environment(\.colorScheme, .light)
+        .tint(accent)
+    }
+}
+
 // MARK: - Stundenplan
-
-private let dayNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-private let dayShort = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-
-enum LessonState { case normal, cancelled, changed(Substitution) }
 
 struct TimetableView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var ap: Appearance
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var day = min(max(Calendar.current.component(.weekday, from: Date()) + 5, 0) % 7, 4)
     @State private var useOwn = true
+    @State private var shareFile: URL?
+    @State private var shareError: String?
 
     private var tt: Timetable? { model.snapshot.timetable }
+    private var subs: [Substitution] { ap.subsInPlan ? model.snapshot.substitutions : [] }
 
-    private func plan(_ t: Timetable) -> [[Lesson]] {
-        useOwn ? (t.own ?? t.all) : t.all
-    }
-
-    private func monday(_ t: Timetable) -> Date {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        if let s = t.weekDate, let d = f.date(from: s) { return d }
-        var cal = Calendar(identifier: .gregorian)
-        cal.firstWeekday = 2
-        return cal.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
-    }
-
-    private func visible(_ l: Lesson, _ t: Timetable) -> Bool {
-        let b = l.badge.uppercased()
-        let w = t.weekBadge.uppercased()
-        guard b == "G" || b == "U" else { return true }
-        let letter = w.hasPrefix("G") ? "G" : (w.hasPrefix("U") ? "U" : "")
-        return letter.isEmpty || letter == b
-    }
-
-    private func hourNumbers(_ l: Lesson, _ t: Timetable) -> [Int] {
-        t.rows.filter { $0.startMin < l.endMin && $0.endMin > l.startMin }
-            .compactMap { Int($0.label.filter(\.isNumber)) }
-    }
-
-    private func state(_ l: Lesson, dayIndex: Int, _ t: Timetable) -> LessonState {
-        let cal = Calendar.current
-        guard let date = cal.date(byAdding: .day, value: dayIndex, to: monday(t)) else { return .normal }
-        let f = DateFormatter()
-        f.dateFormat = "dd.MM.yyyy"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        let key = f.string(from: date)
-        let hours = hourNumbers(l, t)
-        let name = l.name.lowercased()
-        for s in model.snapshot.substitutions where s.date == key {
-            guard !Set(s.hours).isDisjoint(with: hours) else { continue }
-            let subj = [s.fachAlt, s.fach].map { $0.lowercased() }
-            guard subj.contains(name) || (!l.teacher.isEmpty && s.lehrer.lowercased() == l.teacher.lowercased()) else { continue }
-            return s.isCancel ? .cancelled : .changed(s)
-        }
-        return .normal
-    }
-
-    private func isNow(_ l: Lesson, dayIndex: Int) -> Bool {
-        let c = Calendar.current
-        let wd = (c.component(.weekday, from: Date()) + 5) % 7
-        let m = c.component(.hour, from: Date()) * 60 + c.component(.minute, from: Date())
-        return wd == dayIndex && m >= l.startMin && m < l.endMin
-    }
-
-    private func cardTint(_ st: LessonState, now: Bool) -> Color? {
-        switch st {
-        case .cancelled: return .red
-        case .changed: return .orange
-        case .normal: return now ? .green : nil
-        }
-    }
-
-    @ViewBuilder
-    private func lessonRow(_ l: Lesson, dayIndex: Int, _ t: Timetable) -> some View {
-        let st = state(l, dayIndex: dayIndex, t)
-        let now = isNow(l, dayIndex: dayIndex)
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .trailing, spacing: 0) {
-                Text(timeString(l.startMin)).font(.caption.monospacedDigit())
-                Text(timeString(l.endMin)).font(.caption2.monospacedDigit()).foregroundColor(.secondary)
-            }
-            .frame(width: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(l.name).font(.headline).strikethrough(isCancelled(st))
-                    if !l.badge.isEmpty {
-                        Text(l.badge).font(.caption2.bold()).padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.2)))
-                    }
-                }
-                switch st {
-                case .changed(let s):
-                    Text([s.fach, s.vertreter.isEmpty ? "" : "Vertr. \(s.vertreter)", s.raum]
-                        .filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.subheadline).foregroundColor(.orange)
-                default:
-                    Text([l.room, l.teacher].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.subheadline).foregroundColor(.secondary)
-                }
-                if isCancelled(st) { Text("Entfällt").font(.caption.bold()).foregroundColor(.red) }
-            }
-            Spacer(minLength: 0)
-            if now { NowBadge() }
-        }
-        .opacity(isCancelled(st) ? 0.6 : 1)
-        .padding(12)
-        .glassCard(tint: cardTint(st, now: now))
-    }
-
-    private func isCancelled(_ s: LessonState) -> Bool {
-        if case .cancelled = s { return true }
-        return false
-    }
-
-    private func timeString(_ m: Int) -> String { String(format: "%d:%02d", m / 60, m % 60) }
-
-    private func lessons(_ t: Timetable, _ d: Int) -> [Lesson] {
-        let p = plan(t)
-        guard d < p.count else { return [] }
-        return p[d].filter { visible($0, t) }.sorted { $0.startMin < $1.startMin }
-    }
+    private func own(_ t: Timetable) -> Bool { useOwn && t.own != nil }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 StatusBanner(date: model.snapshot.timetableAt)
                 if let t = tt {
-                    let dayCount = min(max(plan(t).count, 5), 7)
+                    let dayCount = PlanLogic.dayCount(t, own: own(t))
                     if sizeClass == .regular {
-                        ScrollView(.horizontal) {
-                            HStack(alignment: .top, spacing: 16) {
-                                ForEach(0..<dayCount, id: \.self) { d in
-                                    VStack(alignment: .leading, spacing: 10) {
-                                        Text(dayNames[d]).font(.headline).padding(.horizontal, 4)
-                                        ForEach(lessons(t, d)) { l in lessonRow(l, dayIndex: d, t) }
-                                        Spacer(minLength: 0)
-                                    }
-                                    .frame(width: 240)
-                                }
-                            }.padding()
+                        ScrollView([.horizontal, .vertical]) {
+                            WeekGrid(t: t, subs: subs, own: own(t), flat: false, colWidth: 240,
+                                     showNow: true, dim: ap.dimCancelled)
+                                .padding()
                         }
                     } else {
                         Picker("Tag", selection: $day) {
@@ -315,12 +243,19 @@ struct TimetableView: View {
                         .pickerStyle(.segmented).padding(.horizontal).padding(.vertical, 8)
                         ScrollView {
                             LazyVStack(spacing: 10) {
-                                let ls = lessons(t, day)
+                                let ls = PlanLogic.lessons(t, own: own(t), day: day)
                                 if ls.isEmpty { Text("Keine Stunden").foregroundColor(.secondary).padding(.top, 30) }
-                                ForEach(ls) { l in lessonRow(l, dayIndex: day, t) }
+                                ForEach(ls) { l in
+                                    LessonCard(l: l, st: PlanLogic.state(l, dayIndex: day, t, subs),
+                                               now: PlanLogic.isNow(l, dayIndex: day),
+                                               flat: false, dim: ap.dimCancelled)
+                                }
                             }
                             .padding(.horizontal).padding(.bottom, 16)
                         }
+                    }
+                    if let e = shareError {
+                        Text(e).font(.footnote).foregroundColor(.red).padding(.bottom, 6)
                     }
                 } else {
                     Spacer()
@@ -340,13 +275,39 @@ struct TimetableView: View {
                         }.pickerStyle(.menu)
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    if tt != nil {
+                        Button { shareImage() } label: { Image(systemName: "square.and.arrow.up") }
+                    }
                     Button { Task { await model.refresh() } } label: {
                         if model.loading { ProgressView() } else { Image(systemName: "arrow.clockwise") }
                     }
                 }
             }
             .refreshable { await model.refresh() }
+            .sheet(isPresented: Binding(get: { shareFile != nil }, set: { if !$0 { shareFile = nil } })) {
+                if let f = shareFile { ShareSheet(items: [f]) }
+            }
+        }
+    }
+
+    @MainActor
+    private func shareImage() {
+        guard let t = tt else { return }
+        shareError = nil
+        let renderer = ImageRenderer(content: WeekImageView(
+            t: t, subs: subs, own: own(t), dim: ap.dimCancelled, accent: ap.accent))
+        renderer.scale = 3
+        guard let img = renderer.uiImage, let png = img.pngData() else {
+            shareError = "Bild konnte nicht erstellt werden."
+            return
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Stundenplan.png")
+        do {
+            try png.write(to: url, options: .atomic)
+            shareFile = url
+        } catch {
+            shareError = "Bild konnte nicht gespeichert werden."
         }
     }
 }
@@ -366,13 +327,6 @@ struct SubstitutionsView: View {
         return order.map { ($0, map[$0] ?? []) }
     }
 
-    /// Rot = Entfall, Blau = Raumwechsel, Orange = sonstige Änderung.
-    private func substitutionTint(_ s: Substitution) -> Color {
-        if s.isCancel { return .red }
-        if s.art.lowercased().contains("raum") { return .blue }
-        return .orange
-    }
-
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -386,26 +340,7 @@ struct SubstitutionsView: View {
                         }
                         ForEach(grouped, id: \.0) { date, items in
                             Text(date).font(.headline).padding(.horizontal, 4).padding(.top, 6)
-                            ForEach(items) { s in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack {
-                                        Text("Std. \(s.hoursText)").font(.headline)
-                                        Text(s.fach.isEmpty ? s.fachAlt : s.fach)
-                                        Spacer()
-                                        Text(s.art).font(.caption.bold())
-                                            .foregroundColor(substitutionTint(s))
-                                    }
-                                    Text([s.klasse, s.vertreter.isEmpty ? "" : "Vertr. \(s.vertreter)",
-                                          s.raum.isEmpty ? "" : "Raum \(s.raum)"]
-                                        .filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.subheadline).foregroundColor(.secondary)
-                                    if !s.hinweis.isEmpty { Text(s.hinweis).font(.footnote) }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .opacity(s.isCancel ? 0.7 : 1)
-                                .padding(12)
-                                .glassCard(tint: substitutionTint(s))
-                            }
+                            ForEach(items) { s in SubstitutionCard(s: s) }
                         }
                     }
                     .padding(.horizontal).padding(.bottom, 16)
@@ -428,6 +363,8 @@ struct SubstitutionsView: View {
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var lock: AppLock
+    @EnvironmentObject var ap: Appearance
+    @EnvironmentObject var layout: DashboardLayout
     @Environment(\.dismiss) private var dismiss
     @State private var lockError: String?
 
@@ -440,6 +377,33 @@ struct SettingsView: View {
                         LabeledContent("Benutzer", value: c.user)
                     }
                     Button("Abmelden", role: .destructive) { model.logout() }
+                }
+                Section("Aussehen") {
+                    ColorPicker("Akzentfarbe", selection: ap.accentBinding, supportsOpacity: false)
+                    Picker("Erscheinungsbild", selection: $ap.mode) {
+                        ForEach(ThemeMode.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    Picker("Animationen", selection: $ap.anim) {
+                        ForEach(AnimLevel.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    Text("Die Animationen steuern das „Jetzt“-Badge und das Verschieben der Kacheln.")
+                        .font(.footnote).foregroundColor(.secondary)
+                }
+                Section("Startseite") {
+                    Text("Kacheln ordnest du auf „Heute“ mit „Bearbeiten“: ziehen, Größe ändern, aus- und einblenden.")
+                        .font(.footnote).foregroundColor(.secondary)
+                    Button("Startseite zurücksetzen") { layout.reset() }
+                }
+                Section("Vertretungsplan") {
+                    Toggle("Vertretungen im Stundenplan anzeigen", isOn: $ap.subsInPlan)
+                    Toggle("Entfallene Stunden abdunkeln", isOn: $ap.dimCancelled)
+                }
+                Section("Erinnerungen") {
+                    Toggle("Klausuren und Termine erinnern", isOn: $ap.remind)
+                    Toggle("Auch normale Termine erinnern", isOn: $ap.remindAll)
+                        .disabled(!ap.remind)
+                    Text("Am Vortag um 16 Uhr und am Tag selbst um 6 Uhr als Mitteilung. Geplant wird bei jedem Öffnen und Aktualisieren der App.")
+                        .font(.footnote).foregroundColor(.secondary)
                 }
                 Section("Sicherheit") {
                     Toggle("App-Sperre (Face ID / Code)", isOn: Binding(
@@ -464,7 +428,7 @@ struct SettingsView: View {
                     if let t = model.updateText { Text(t).font(.footnote).foregroundColor(.secondary) }
                 }
                 Section {
-                    Text("Eigene iOS-App (SwiftUI) – iPhone und iPad. Inoffizieller Open-Source-Client für die Philipp-Reis-Schule. Enthalten: Heute, Stundenplan, Vertretungen, Nachrichten (lesen), Termine, Unterricht (Hausaufgaben, Lerngruppen, Klausuren), Homescreen-Widget, App-Sperre.")
+                    Text("Eigene iOS-App (SwiftUI) – iPhone und iPad. Inoffizieller Open-Source-Client für die Philipp-Reis-Schule. Enthalten: Heute (bearbeitbar), Stundenplan mit Bildexport, Vertretungen, Nachrichten (lesen), Termine, Unterricht (Hausaufgaben, Lerngruppen, Klausuren), Homescreen-Widget, Erinnerungen, App-Sperre.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
@@ -476,6 +440,8 @@ struct SettingsView: View {
                     Button("Fertig") { dismiss() }
                 }
             }
+            .onChange(of: ap.remind) { _ in Task { await Reminders.apply(model.snapshot) } }
+            .onChange(of: ap.remindAll) { _ in Task { await Reminders.apply(model.snapshot) } }
         }
     }
 }

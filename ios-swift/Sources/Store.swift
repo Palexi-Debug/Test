@@ -91,6 +91,7 @@ final class AppModel: ObservableObject {
         Keychain.delete()
         Cache.clear()
         WidgetSync.clear()
+        Task { await Reminders.clear() }
         creds = nil
         snapshot = Snapshot()
         message = nil
@@ -155,6 +156,7 @@ final class AppModel: ObservableObject {
         Cache.save(snapshot)
         WidgetSync.push(snapshot)
         message = problems.isEmpty ? nil : problems.joined(separator: "\n")
+        await Reminders.apply(snapshot)
     }
 
     /// Lädt eine ganze Unterhaltung (erneuert bei Bedarf die Sitzung).

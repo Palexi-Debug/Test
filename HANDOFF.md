@@ -40,3 +40,15 @@ am 2026-11-28 entfernt; sie liegen weiter auf `main`.
 - Nachrichten schreiben/antworten, Kursmappen-Details, Dateispeicher, Benachrichtigungen im Hintergrund, Widget-Aktualisierung im Hintergrund.
 - Aussehen-Einstellungen wie auf Android (Farben, Kachel-Layout) fehlen.
 - Alles ungetestet auf Geräten; es gibt keinen lokalen Swift-Compiler (CI ist der Compiler).
+
+## Stand 2026-11-29: Angleichung an main/macOS (ungebaut, ungetestet)
+- **Startseite "Heute" ist jetzt bearbeitbar** (`Dashboard.swift`, gleiche Logik wie auf macOS): Kacheln Jetzt, Heutige Stunden, Vertretungen heute, Termine, Hausaufgaben, Klausuren, Nachrichten, Woche.
+  Größe Breite×Höhe (1–4), Raster 2/3/4 Spalten je Breite (iPhone 2, iPad bis 4). "Bearbeiten": grüne Umrandung, gedrückt halten + ziehen zum Sortieren,
+  Menü ⋯ (vor/zurück, breiter/schmaler, höher/niedriger, ausblenden), grünes Eck-Symbol zum Größenziehen mit Vorschau, Zurücksetzen. Gespeichert in UserDefaults (`dashboard.tiles.v1`).
+- **Aussehen** (`Appearance.swift`): Akzentfarbe, System/Hell/Dunkel, Animationen (Aus/Dezent/Lebendig), Vertretungen im Plan, Entfall abdunkeln.
+- **Erinnerungen** (`Reminders.swift`): lokale Mitteilungen für Klausuren/Termine (Vortag 16 Uhr, Tag 6 Uhr), Schalter "auch normale Termine". Wird bei jeder Aktualisierung neu geplant.
+- **Stundenplan:** gemeinsame Logik (`PlanLogic.swift`), Karten aus `Components.swift` (auch für Vertretungen/Termine/Hausaufgaben/Klausuren), iPad zeigt das Wochenraster,
+  Teilen-Symbol erzeugt ein PNG der Woche (`ImageRenderer`) und öffnet das Teilen-Blatt.
+- Entfernt/ersetzt: alte `TodayView`, `EventCard`, `Fmt` und `LessonState` in `Views.swift`/`Views2.swift`.
+- Weiter offen: Nachrichten antworten, Hintergrund-Aktualisierung, Widget-Update im Hintergrund.
+- Risiko beim ersten Build: neue Dateien nie kompiliert (Dashboard: DropDelegate/Overlays; Views: `ImageRenderer.uiImage`). Wenn der Build scheitert, zuerst `Dashboard.swift` und `Views.swift` prüfen.
