@@ -74,3 +74,7 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - HTML-Reste im Thema (`&quot;`) werden in `_clean` entfernt.
 - Altes Anwesenheits-/Unterrichtsmenü bleibt unverändert.
 - Secret/Geheimlabor bewusst NICHT geändert (Nutzer: vergessen).
+
+## Stand 2026-11-29 (Nachtrag): Startseite nach Test
+- Resize-Test: Der grüne Rahmen folgt jetzt stufenlos dem Finger (Live-Größe), nur die anderen Kacheln ordnen sich nach der Zielgröße neu; eingerastet wird beim Loslassen.
+- Optionaler Inhalt auf den Kacheln wieder entfernt (Nutzer: "wie davor"): keine Schalter mehr, `_TileContent` gelöscht.

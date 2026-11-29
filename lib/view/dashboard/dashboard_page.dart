@@ -29,16 +29,6 @@ const String _sizeKey = 'dashboard-size';
 const String _tileSizesKey = 'dashboard-tile-sizes'; // alt (Stufen)
 const String _spansKey = 'dashboard-tile-spans'; // Breite x Höhe je Kachel
 const String _colorsKey = 'dashboard-colors';
-const String _contentKey = 'dashboard-content'; // Kacheln mit Inhalt (wie iOS)
-
-/// Kacheln, die ihren Inhalt direkt zeigen können.
-const Set<String> _contentIds = {
-  'substitutions',
-  'timetable',
-  'calendar',
-  'lessons',
-  'study-groups',
-};
 const String _namesKey = 'dashboard-names';
 const String _styleKey = 'dashboard-style'; // 0 bunt, 1 einfarbig
 const String _radiusKey = 'dashboard-radius'; // 0 eckig, 1 rund, 2 sehr rund
@@ -76,7 +66,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   String? _liveId; // Kachel, deren Ecke gerade gezogen wird
   Size? _liveSize; // stufenlose Größe unter dem Finger (px)
   Map<String, TileSpan> _spans = {}; // Größe je Kachel (Breite x Höhe)
-  Set<String> _content = {}; // Kacheln, die ihren Inhalt anzeigen
   int _lastColumns = 2;
   Map<String, String> _names = {};
   int _style = 0;
@@ -92,7 +81,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final settings = ref.read(sharedOverAccountSettingsProvider);
     _order = _split(settings.getString(_orderKey));
     _hidden = _split(settings.getString(_hiddenKey)).toSet();
-    _content = _split(settings.getString(_contentKey)).toSet();
     _columns = int.tryParse(settings.getString(_columnsKey) ?? '') ?? 0;
     _size = int.tryParse(settings.getString(_sizeKey) ?? '') ?? 1;
     try {
@@ -138,7 +126,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final settings = ref.read(sharedOverAccountSettingsProvider);
     settings.setString(_orderKey, _order.join(','));
     settings.setString(_hiddenKey, _hidden.join(','));
-    settings.setString(_contentKey, _content.join(','));
     settings.setString(_columnsKey, _columns.toString());
     settings.setString(_sizeKey, _size.toString());
     settings.setString(_colorsKey, jsonEncode(_colors));
@@ -256,27 +243,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  if (_contentIds.contains(tile.id))
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Inhalt anzeigen'),
-                      subtitle: const Text(
-                        'Zeigt Stunden, Termine usw. direkt in der Kachel (ab Größe 2×1)',
-                      ),
-                      value: _content.contains(tile.id),
-                      onChanged: (v) => update(() {
-                        if (v) {
-                          _content.add(tile.id);
-                          if (span.w * span.h < 2) {
-                            _spans[tile.id] = const TileSpan(2, 2).clamped(
-                              maxW,
-                            );
-                          }
-                        } else {
-                          _content.remove(tile.id);
-                        }
-                      }),
-                    ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Kachel anzeigen'),
@@ -358,21 +324,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Inhalte auf den Kacheln'),
-                  subtitle: const Text(
-                    'Wie auf dem iPad: Stunden, Vertretungen, Termine, Hausaufgaben und Klausuren direkt in der Kachel (ab Größe 2×1)',
-                  ),
-                  value: _content.isNotEmpty,
-                  onChanged: (v) => update(() {
-                    if (v) {
-                      _content = {..._contentIds};
-                    } else {
-                      _content = {};
-                    }
-                  }),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
                   title: const Text('Begrüßung anzeigen'),
                   value: _greetingOn,
                   onChanged: (v) => update(() => _greetingOn = v),
@@ -401,7 +352,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     setState(() {
       _order = [];
       _hidden = {};
-      _content = {};
       _columns = 0;
       _size = 1;
       _colors = {};
@@ -679,16 +629,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               editing: _editing,
               hidden: _hidden.contains(id),
               onToggleHidden: () => _toggleHidden(id),
-              liveContent:
-                  _content.contains(id) &&
-                      _contentIds.contains(id) &&
-                      span.w * span.h >= 2
-                  ? _TileContent(
-                      key: ValueKey('content-$id'),
-                      id: id,
-                      foreground: colors.$2,
-                    )
-                  : null,
             );
             if (!_editing) return tile;
             return DragTarget<String>(
@@ -884,23 +824,22 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       clipBehavior: Clip.none,
                       children: [
                         for (final id in stackIds) positioned(id),
-                        // Zielgröße: dorthin rastet die Kachel beim Loslassen ein.
-                        if (previewLayout != null &&
-                            previewLayout.placed[_previewId] != null)
+                        // Grüner Rahmen: folgt stufenlos dem Finger (rastet erst
+                        // beim Loslassen ins Raster ein).
+                        if (liveSize != null &&
+                            _liveId != null &&
+                            placed[_liveId] != null)
                           Positioned(
-                            left: xOf(previewLayout.placed[_previewId]!.col),
-                            top: yOf(previewLayout.placed[_previewId]!.row),
-                            width: wOf(previewLayout.placed[_previewId]!.w),
-                            height: hOf(previewLayout.placed[_previewId]!.h),
+                            left: xOf(placed[_liveId]!.col),
+                            top: yOf(placed[_liveId]!.row),
+                            width: liveSize.width,
+                            height: liveSize.height,
                             child: IgnorePointer(
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: scheme.primary.withValues(alpha: 0.10),
                                   border: Border.all(
-                                    color: scheme.primary.withValues(
-                                      alpha: 0.7,
-                                    ),
-                                    width: 2,
+                                    color: scheme.primary,
+                                    width: 3,
                                   ),
                                   borderRadius: BorderRadius.circular(
                                     radiusValue,
@@ -1068,10 +1007,8 @@ class _TileCard extends StatelessWidget {
   final VoidCallback onToggleHidden;
   final VoidCallback onEdit;
   final double radius;
-  final Widget? liveContent;
 
   const _TileCard({
-    this.liveContent,
     required this.onEdit,
     required this.radius,
     required this.data,
@@ -1111,22 +1048,7 @@ class _TileCard extends StatelessWidget {
       color: foreground,
       fontWeight: FontWeight.bold,
     );
-    final Widget content = liveContent != null
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(data.icon, size: 22, color: foreground),
-                  const SizedBox(width: 10),
-                  Expanded(child: _FitLabel(data.label, titleStyle)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Expanded(child: liveContent!),
-            ],
-          )
-        : wide
+    final Widget content = wide
         ? Row(
             children: [
               Icon(data.icon, size: 34, color: foreground),
@@ -1289,299 +1211,6 @@ class _ResizeHandleState extends State<_ResizeHandle> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Inhalt in der Kachel (wie auf iOS/iPad): Stunden, Vertretungen, Termine,
-// Hausaufgaben und Klausuren direkt auf der Startseite.
-// ---------------------------------------------------------------------------
-
-String _cleanText(Object? v) {
-  var t = (v ?? '').toString().replaceAll(RegExp(r'<[^>]*>'), ' ');
-  t = t
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#34;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&apos;', "'")
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&');
-  t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return (t == '-' || t == '---') ? '' : t;
-}
-
-String _two(int v) => v.toString().padLeft(2, '0');
-
-class _ContentLine {
-  final String title;
-  final String? sub;
-  const _ContentLine(this.title, {this.sub});
-}
-
-class _TileContent extends ConsumerStatefulWidget {
-  final String id;
-  final Color foreground;
-
-  const _TileContent({super.key, required this.id, required this.foreground});
-
-  @override
-  ConsumerState<_TileContent> createState() => _TileContentState();
-}
-
-class _TileContentState extends ConsumerState<_TileContent> {
-  dynamic _parser;
-  StreamSubscription<dynamic>? _sub;
-  bool _fetching = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _attach();
-  }
-
-  dynamic _parserFor(String id) {
-    switch (id) {
-      case 'substitutions':
-        return ref.read(substitutionsParserProvider);
-      case 'timetable':
-        return ref.read(timetableParserProvider);
-      case 'calendar':
-        return ref.read(calendarParserProvider);
-      case 'lessons':
-        return ref.read(lessonsStudentParserProvider);
-      case 'study-groups':
-        return ref.read(studyGroupsParserProvider);
-    }
-    return null;
-  }
-
-  void _attach() {
-    try {
-      _parser = _parserFor(widget.id);
-      if (_parser == null) return;
-      final stream = _parser.stream as Stream<dynamic>;
-      _sub = stream.listen((_) {
-        if (mounted) setState(() {});
-      }, onError: (_) {});
-      if (_parser.latestResponse?.content == null) {
-        _fetching = true;
-        Future<void>(() async {
-          try {
-            await _parser.fetchData();
-          } catch (_) {}
-          if (mounted) setState(() => _fetching = false);
-        });
-      }
-    } catch (_) {
-      _parser = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
-  }
-
-  static bool _isToday(String p, DateTime now) {
-    final parsed = DateTime.tryParse(p);
-    return (parsed != null &&
-            parsed.year == now.year &&
-            parsed.month == now.month &&
-            parsed.day == now.day) ||
-        p.contains(DateFormat('dd.MM.yyyy').format(now)) ||
-        p.contains(DateFormat('yyyy-MM-dd').format(now));
-  }
-
-  /// Zeilen für die Kachel; null = noch keine Daten.
-  List<_ContentLine>? _lines() {
-    final content = _parser?.latestResponse?.content;
-    if (content == null) return null;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    switch (widget.id) {
-      case 'substitutions':
-        final plan = content as SubstitutionPlan;
-        for (final d in plan.days) {
-          if (!_isToday(d.parsedDate.toString(), now)) continue;
-          return [
-            for (final s in d.substitutions)
-              _ContentLine(
-                [
-                  'Std. ${_cleanText(s.stunde)}',
-                  _cleanText(s.fach),
-                  _cleanText(s.art),
-                ].where((e) => e.isNotEmpty && e != 'Std.').join(' · '),
-                sub: [
-                  if (_cleanText(s.vertreter).isNotEmpty)
-                    'Vertr. ${_cleanText(s.vertreter)}',
-                  if (_cleanText(s.raum).isNotEmpty)
-                    'Raum ${_cleanText(s.raum)}',
-                  _cleanText(s.hinweis),
-                ].where((e) => e.isNotEmpty).join(' · '),
-              ),
-          ];
-        }
-        return <_ContentLine>[];
-      case 'timetable':
-        final tt = content as TimeTable;
-        final week = tt.planForOwn ?? tt.planForAll;
-        final wd = now.weekday - 1;
-        if (week == null || wd >= week.length) return <_ContentLine>[];
-        final wb = (tt.weekBadge ?? '').trim();
-        int mins(dynamic t) => (t.hour as int) * 60 + (t.minute as int);
-        final day = week[wd].where((l) {
-          final b = (l.badge ?? '').trim();
-          if (b.isEmpty) return true;
-          if (TimeTableData.isHalfYearBadge(b)) {
-            return TimeTableData.halfYearActive(b, now);
-          }
-          return wb.isEmpty || b == wb;
-        }).toList()
-          ..sort((a, b) => mins(a.startTime).compareTo(mins(b.startTime)));
-        return [
-          for (final l in day)
-            _ContentLine(
-              '${_two(l.startTime.hour)}:${_two(l.startTime.minute)} '
-              '${_cleanText(l.name)}',
-              sub: [
-                _cleanText(l.raum),
-                _cleanText(l.lehrer),
-              ].where((e) => e.isNotEmpty).join(' · '),
-            ),
-        ];
-      case 'calendar':
-        final events = (content as List<dynamic>).toList();
-        events.removeWhere((e) => (e.endTime as DateTime).isBefore(today));
-        events.sort(
-          (a, b) =>
-              (a.startTime as DateTime).compareTo(b.startTime as DateTime),
-        );
-        final dayFmt = DateFormat('EEE, d. MMM', 'de');
-        final timeFmt = DateFormat('HH:mm');
-        return [
-          for (final e in events.take(8))
-            _ContentLine(
-              _cleanText(e.title),
-              sub: [
-                dayFmt.format(e.startTime as DateTime),
-                (e.allDay as bool)
-                    ? 'ganztägig'
-                    : '${timeFmt.format(e.startTime as DateTime)}–'
-                          '${timeFmt.format(e.endTime as DateTime)}',
-                _cleanText(e.place),
-              ].where((x) => x.isNotEmpty).join(' · '),
-            ),
-        ];
-      case 'lessons':
-        final out = <_ContentLine>[];
-        for (final l in (content as List<dynamic>)) {
-          final hw = (l as dynamic).currentEntry?.homework;
-          if (hw == null || hw.homeWorkDone == true) continue;
-          final text = _cleanText(hw.description);
-          if (text.isEmpty) continue;
-          out.add(_ContentLine(_cleanText(l.name), sub: text));
-        }
-        return out;
-      case 'study-groups':
-        final exams = ((content as dynamic).exams as List<dynamic>).toList();
-        exams.removeWhere((e) => (e.date as DateTime).isBefore(today));
-        exams.sort(
-          (a, b) => (a.date as DateTime).compareTo(b.date as DateTime),
-        );
-        final fmt = DateFormat('EEEE, d. MMMM y', 'de');
-        return [
-          for (final e in exams.take(8))
-            _ContentLine(
-              _cleanText(e.courseName),
-              sub: [
-                fmt.format(e.date as DateTime),
-                _cleanText(e.type),
-              ].where((x) => x.isNotEmpty).join(' · '),
-            ),
-        ];
-    }
-    return null;
-  }
-
-  String _emptyText() {
-    switch (widget.id) {
-      case 'substitutions':
-        return 'Heute keine Vertretung.';
-      case 'timetable':
-        return 'Heute kein Unterricht.';
-      case 'calendar':
-        return 'Keine anstehenden Termine.';
-      case 'lessons':
-        return 'Keine offenen Hausaufgaben.';
-      case 'study-groups':
-        return 'Keine anstehenden Klausuren.';
-    }
-    return '';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = widget.foreground;
-    List<_ContentLine>? lines;
-    try {
-      lines = _lines();
-    } catch (_) {
-      lines = null;
-    }
-    if (lines == null || lines.isEmpty) {
-      return Align(
-        alignment: Alignment.topLeft,
-        child: Text(
-          lines == null
-              ? (_fetching ? 'Lade …' : 'Noch keine Daten.')
-              : _emptyText(),
-          style: TextStyle(color: fg.withValues(alpha: 0.8), fontSize: 14),
-        ),
-      );
-    }
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final l in lines)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: fg.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l.title,
-                    style: TextStyle(
-                      color: fg,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                  if (l.sub != null && l.sub!.isNotEmpty)
-                    Text(
-                      l.sub!,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: fg.withValues(alpha: 0.8),
-                        fontSize: 12,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }
