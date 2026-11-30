@@ -95,3 +95,7 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - `lib/utils/crash_reporter.dart` (Start in `main.dart`, nicht auf der Uhr): fängt unbehandelte Flutter-/Dart-Fehler (ohne Netzwerkfehler/Timeouts; ein Fenster pro Fehlerart alle 5 Min) und zeigt ein Fenster "Log teilen" (Teilen als .txt: Fehler, Stacktrace, Gerät, Build, Log-Verlauf).
 - Harte Abstürze: Markierung `session.flag` (running/clean, gesetzt über Lebenszyklus paused/resumed). Steht sie beim Start noch auf "running", kommt das Fenster "Die App ist abgestürzt" mit dem zuletzt gesicherten Log (`session_log.txt`, alle 15 s gespeichert).
 - Nicht erfasst: native Abstürze mit Details (nur Hinweis + Dart-Log), Hintergrunddienst-Isolate.
+
+## Stand 2026-11-30 (Mittag): Garmin-Sync abgesichert
+- `garmin_sync.dart`: eine gemeinsame, nur einmal initialisierte Garmin-Verbindung, alle Aufträge laufen nacheinander (Timer/Hintergrund/manuell überlappen nicht), Zeitlimit 20 s für Init/isSupported/isReachable/sendMessage, bei Fehler Neuverbindung beim nächsten Mal, `ref` wird vor dem await gelesen (kein "ref after dispose"), Texte werden von Steuerzeichen/HTML-Resten befreit und Emoji-sicher gekürzt, Fehler beim Berechnen des Scroll-Index brechen das Senden nicht mehr ab.
+- Uhr (Branch garmin, nur [skip ci], nicht gebaut): Nachrichten-Handler mit try/catch, Listen auf 12 Einträge begrenzt.

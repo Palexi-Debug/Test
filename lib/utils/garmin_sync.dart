@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,11 +15,62 @@ import 'package:permission_handler/permission_handler.dart';
 const garminAppId = 'a310ed80-12b3-4086-9623-15db0f0699c2';
 
 String _clean(Object? v) {
-  final t = (v ?? '').toString().replaceAll(RegExp(r'<[^>]*>'), '').trim();
+  var t = (v ?? '').toString().replaceAll(RegExp(r'<[^>]*>'), '');
+  t = t
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&amp;', '&');
+  // Steuerzeichen (Zeilenumbrüche, NUL ...) machen auf der Uhr Probleme.
+  t = t.replaceAll(RegExp(r'[\u0000-\u001F\u007F]+'), ' ').trim();
   return (t == '-' || t == '---') ? '' : t;
 }
 
-String _cut(String s, int n) => s.length <= n ? s : s.substring(0, n);
+/// Kürzt auf [n] Zeichen, ohne ein Emoji (Surrogatpaar) in der Mitte zu
+/// zerschneiden – ein halbes Zeichen kann die Nachricht unlesbar machen.
+String _cut(String s, int n) {
+  final runes = s.runes;
+  if (runes.length <= n) return s;
+  return String.fromCharCodes(runes.take(n));
+}
+
+const Duration _garminTimeout = Duration(seconds: 20);
+
+WatchConnectivityGarmin? _garminInstance;
+bool _garminReady = false;
+Future<void> _garminLock = Future<void>.value();
+
+/// Führt Garmin-Aufträge nacheinander aus (Timer, Hintergrund und manuelles
+/// Senden dürfen sich nicht überlappen, sonst kann das Plugin abstürzen).
+Future<T> _serialized<T>(Future<T> Function() job) {
+  final run = _garminLock.then((_) => job());
+  _garminLock = run.then<void>((_) {}, onError: (Object _) {});
+  return run;
+}
+
+/// Eine gemeinsame, nur einmal initialisierte Verbindung (mit Zeitlimit).
+Future<WatchConnectivityGarmin> _garmin() async {
+  final g = _garminInstance ??= WatchConnectivityGarmin();
+  if (!_garminReady) {
+    await g
+        .initialize(
+          const GarminInitializationOptions(
+            applicationId: garminAppId,
+            urlScheme: 'schulportal-garmin',
+          ),
+        )
+        .timeout(_garminTimeout);
+    _garminReady = true;
+  }
+  return g;
+}
+
+/// Nach einem Fehler beim nächsten Mal neu verbinden.
+void _garminReset() {
+  _garminReady = false;
+  _garminInstance = null;
+}
 
 int _min(SphTimeOfDay t) => t.hour * 60 + t.minute;
 
@@ -48,6 +100,11 @@ Future<String?> _ensureBluetooth({bool ask = true}) async {
 
 /// Macht aus technischen Fehlern eine verständliche deutsche Meldung.
 String _garminErrorText(Object e) {
+  if (e is TimeoutException) {
+    return 'Die Garmin-Uhr oder Garmin Connect hat nicht rechtzeitig '
+        'geantwortet. Bluetooth-Verbindung prüfen, die Schulportal-App auf '
+        'der Uhr öffnen und erneut versuchen.';
+  }
   final t = e.toString();
   final low = t.toLowerCase();
   if (low.contains('securityexception') || low.contains('bluetooth_connect')) {
@@ -80,12 +137,16 @@ Future<String?> sendToGarmin(WidgetRef ref, {bool ask = true}) async {
                 ?.content
             as SubstitutionPlan?;
   } catch (_) {}
-  final err = await _sendData(tt, sp, ask: ask);
+  // Vor dem await lesen: danach kann die Seite schon geschlossen sein
+  // (dann wirft ref.read einen Fehler).
   final shared = ref.read(sharedOverAccountSettingsProvider);
-  if (err == null) {
-    shared.setString('garmin-enabled', '1');
-  }
-  recordGarminResult(shared, err);
+  final err = await _sendData(tt, sp, ask: ask);
+  try {
+    if (err == null) {
+      shared.setString('garmin-enabled', '1');
+    }
+    recordGarminResult(shared, err);
+  } catch (_) {}
   return err;
 }
 
@@ -100,27 +161,24 @@ void recordGarminResult(dynamic shared, String? err) {
 }
 
 /// Prüft die Verbindung zur Garmin-App/Uhr, ohne Daten zu senden.
-Future<String> garminCheck() async {
+Future<String> garminCheck() => _serialized(_garminCheckImpl);
+
+Future<String> _garminCheckImpl() async {
   try {
     final permError = await _ensureBluetooth();
     if (permError != null) return permError;
-    final garmin = WatchConnectivityGarmin();
-    await garmin.initialize(
-      const GarminInitializationOptions(
-        applicationId: garminAppId,
-        urlScheme: 'schulportal-garmin',
-      ),
-    );
-    if (!await garmin.isSupported) {
+    final garmin = await _garmin();
+    if (!await garmin.isSupported.timeout(_garminTimeout)) {
       return 'Garmin Connect ist auf dem Handy nicht installiert.';
     }
-    if (!await garmin.isReachable) {
+    if (!await garmin.isReachable.timeout(_garminTimeout)) {
       return 'Garmin Connect ist da, aber die Schulportal-App auf der Uhr '
           'antwortet nicht. Öffne sie auf der Uhr und prüfe die '
           'Bluetooth-Verbindung in Garmin Connect.';
     }
     return 'Verbindung in Ordnung. Die Uhr ist erreichbar.';
   } catch (e) {
+    _garminReset();
     return _garminErrorText(e);
   }
 }
@@ -179,6 +237,12 @@ List<TimetableDay>? _garminPlan(TimeTable? tt, SubstitutionPlan? sp) {
 }
 
 Future<String?> _sendData(
+  TimeTable? tt,
+  SubstitutionPlan? sp, {
+  bool ask = true,
+}) => _serialized(() => _sendDataImpl(tt, sp, ask: ask));
+
+Future<String?> _sendDataImpl(
   TimeTable? tt,
   SubstitutionPlan? sp, {
   bool ask = true,
@@ -252,42 +316,43 @@ Future<String?> _sendData(
     // Index der laufenden oder nächsten Stunde (nur für den heutigen Tag),
     // damit die Uhr direkt dorthin scrollt.
     var idx = 0;
-    if (dayIndex == now.weekday - 1) {
-      idx =
-          SchoolSchedule.currentOrNextInList([
-            for (final l in lessons.take(10))
-              (start: _min(l.startTime), end: _min(l.endTime)),
-          ], now) ??
-          0;
+    try {
+      if (dayIndex == now.weekday - 1) {
+        idx =
+            SchoolSchedule.currentOrNextInList([
+              for (final l in lessons.take(10))
+                (start: _min(l.startTime), end: _min(l.endTime)),
+            ], now) ??
+            0;
+      }
+    } catch (_) {
+      idx = 0;
     }
 
-    final garmin = WatchConnectivityGarmin();
-    await garmin.initialize(
-      const GarminInitializationOptions(
-        applicationId: garminAppId,
-        urlScheme: 'schulportal-garmin',
-      ),
-    );
-    if (!await garmin.isSupported) {
+    final garmin = await _garmin();
+    if (!await garmin.isSupported.timeout(_garminTimeout)) {
       return 'Die Garmin-Connect-App ist nicht installiert.';
     }
-    if (!await garmin.isReachable) {
+    if (!await garmin.isReachable.timeout(_garminTimeout)) {
       return 'Die Schulportal-App ist auf der Garmin-Uhr nicht erreichbar. '
           'Uhr per Bluetooth in Garmin Connect verbunden? Schulportal-App auf '
           'der Uhr öffnen und offen lassen, dann erneut senden. Auf der Uhr '
           'muss die neueste Version (Seite "Info") installiert sein.';
     }
     final wk = (tt?.weekBadge ?? '').trim();
-    await garmin.sendMessage({
-      'lessons': lessonList,
-      'subs': subList,
-      'wk': wk.length <= 1 ? wk : '',
-      'idx': idx,
-    });
+    await garmin
+        .sendMessage({
+          'lessons': lessonList,
+          'subs': subList,
+          'wk': wk.length <= 1 ? wk : '',
+          'idx': idx,
+        })
+        .timeout(_garminTimeout);
     logger.i('Garmin: ${lessonList.length} Stunden, ${subList.length} Vertretungen gesendet');
     return null;
   } catch (e) {
     logger.e('Garmin: Senden fehlgeschlagen: $e');
+    _garminReset();
     return _garminErrorText(e);
   }
 }
