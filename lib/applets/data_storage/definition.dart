@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lanis/applets/data_storage/data_storage_root_view.dart';
+import 'package:lanis/applets/data_storage/data_storage_new_view.dart';
 import 'package:lanis/applets/data_storage/routes.dart';
 import 'package:lanis/applets/definitions.dart';
 import 'package:lanis/generated/l10n.dart';
@@ -26,6 +26,6 @@ final dataStorageDefinition = AppletDefinition(
   settingsDefaults: {},
   refreshInterval: const Duration(minutes: 5),
   bodyBuilder: (context, accountType, openDrawerCb) {
-    return DataStorageRootView(openDrawerCb: openDrawerCb);
+    return DataStorageHome(openDrawerCb: openDrawerCb);
   },
 );

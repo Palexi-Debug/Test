@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lanis/applets/calendar/calendar_new_view.dart'
+    show newCalendarUiKey;
+import 'package:lanis/applets/data_storage/data_storage_new_view.dart'
+    show newStorageUiKey;
 import 'package:lanis/applets/lessons/student/my_lessons_page.dart'
     show newLessonsUiKey;
 import 'package:lanis/applets/timetable/student/student_timetable_settings_new.dart'
@@ -64,6 +68,35 @@ class _ExperimentsSettingsState
           value: shared.getString(newTimetableSettingsKey) == '1',
           onChanged: (v) {
             shared.setString(newTimetableSettingsKey, v ? '1' : '0');
+            setState(() {});
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.folder_copy_rounded),
+          title: const Text('Neuer Dateispeicher'),
+          subtitle: const Text(
+            'Ordner und Dateien als Karten mit Größe, Datum und '
+            '„Auf dem Gerät“-Markierung, Filter im Ordner, Sortierung und '
+            'Herunterziehen zum Aktualisieren. Aus = klassische Liste.',
+          ),
+          value: shared.getString(newStorageUiKey) == '1',
+          onChanged: (v) {
+            shared.setString(newStorageUiKey, v ? '1' : '0');
+            setState(() {});
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.calendar_month_rounded),
+          title: const Text('Neuer Kalender'),
+          subtitle: const Text(
+            'Reiter „Agenda“ (Termine nach Tagen ab heute) und „Monat“ mit '
+            'Tagesliste, Suche und „Heute“-Knopf. Aus = klassischer Kalender.',
+          ),
+          value: shared.getString(newCalendarUiKey) == '1',
+          onChanged: (v) {
+            shared.setString(newCalendarUiKey, v ? '1' : '0');
             setState(() {});
           },
         ),

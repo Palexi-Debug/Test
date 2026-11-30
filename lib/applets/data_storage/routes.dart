@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:lanis/applets/data_storage/definition.dart';
-import 'package:lanis/applets/data_storage/node_view.dart';
+import 'package:lanis/applets/data_storage/data_storage_new_view.dart';
 import 'package:lanis/applets/definitions.dart';
 import 'package:lanis/utils/deep_link.dart';
 
@@ -32,7 +32,7 @@ List<RouteBase> buildDataStorageRoutes(AppletRouteContext ctx) {
             final title = state.uri.queryParameters['title'] ?? '';
             return DeepLinkPopScope(
               fallbackPath: home,
-              child: DataStorageNodeView(nodeID: nodeId, title: title),
+              child: DataStorageNodeSwitch(nodeID: nodeId, title: title),
             );
           },
         ),

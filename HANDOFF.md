@@ -99,3 +99,8 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 ## Stand 2026-11-30 (Mittag): Garmin-Sync abgesichert
 - `garmin_sync.dart`: eine gemeinsame, nur einmal initialisierte Garmin-Verbindung, alle Aufträge laufen nacheinander (Timer/Hintergrund/manuell überlappen nicht), Zeitlimit 20 s für Init/isSupported/isReachable/sendMessage, bei Fehler Neuverbindung beim nächsten Mal, `ref` wird vor dem await gelesen (kein "ref after dispose"), Texte werden von Steuerzeichen/HTML-Resten befreit und Emoji-sicher gekürzt, Fehler beim Berechnen des Scroll-Index brechen das Senden nicht mehr ab.
 - Uhr (Branch garmin, nur [skip ci], nicht gebaut): Nachrichten-Handler mit try/catch, Listen auf 12 Einträge begrenzt.
+
+## Stand 2026-11-30 (abends): Neuer Dateispeicher + neuer Kalender (Experimente, ungebaut)
+- Einstellungen > Experimente: "Neuer Dateispeicher" (`new-storage-ui`) und "Neuer Kalender" (`new-calendar-ui`), Standard aus; klassische Ansichten unverändert.
+- Dateispeicher: `data_storage/data_storage_new_view.dart` (`NewStorageView` für Wurzel und Unterordner; Weichen `DataStorageHome` in definition.dart und `DataStorageNodeSwitch` in routes.dart). Ordner/Dateien als Karten, Größe + Datum, Symbol "Auf dem Gerät", Filter im Ordner, Sortierung A–Z/Z–A, Herunterziehen, globale Suche in der Wurzel (bestehende `AsyncSearchAnchor`).
+- Kalender: `calendar/calendar_new_view.dart` (`NewCalendarView`, Weiche `CalendarHome` in definition.dart). Reiter "Agenda" (120 Tage ab heute nach Tagen) und "Monat" (TableCalendar + Tagesliste), Suche (fuzzy), "Heute"-Knopf; Termindetails über das bestehende `CalendarEventBottomSheet`.
