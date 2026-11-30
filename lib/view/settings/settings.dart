@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liblanis/liblanis.dart';
 import 'package:lanis/generated/l10n.dart';
-import 'package:lanis/applets/lessons/student/my_lessons_page.dart' show newLessonsUiKey;
 import 'package:lanis/utils/app_lock.dart';
 import 'package:lanis/utils/deep_link.dart';
 import 'package:lanis/utils/responsive.dart';
@@ -182,36 +181,6 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
               screen: (context) async =>
                   context.push(SettingsDeepLinks.timetable),
             ),
-          if (_supports(Applets.lessons) &&
-              (ref.read(activeAccountProvider)?.accountType ??
-                      AccountType.student) ==
-                  AccountType.student)
-            SettingsTile(
-              title: (context) => 'Neues Unterricht-Design',
-              subtitle: (context) async => _onOff(
-                newLessonsUiKey,
-                'An – Reiter: Übersicht, Hausaufgaben, Fehlstunden',
-                'Aus – klassische Kursliste (tippen zum Einschalten)',
-                defaultOn: false,
-              ),
-              icon: Icons.school_rounded,
-              screen: (context) async {
-                final settings = ref.read(sharedOverAccountSettingsProvider);
-                final messenger = ScaffoldMessenger.of(context);
-                final on = settings.getString(newLessonsUiKey) == '1';
-                settings.setString(newLessonsUiKey, on ? '0' : '1');
-                if (mounted) setState(() {});
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      on
-                          ? 'Klassischer Unterricht-Bereich aktiv'
-                          : 'Neues Unterricht-Design aktiv',
-                    ),
-                  ),
-                );
-              },
-            ),
           if (_supports(Applets.calendar))
             SettingsTile(
               title: (context) => AppLocalizations.of(context).calendarExport,
@@ -320,6 +289,15 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
             icon: Icons.storage_rounded,
             routePath: SettingsDeepLinks.cache,
             screen: (context) async => context.push(SettingsDeepLinks.cache),
+          ),
+          SettingsTile(
+            icon: Icons.science_rounded,
+            title: (context) => 'Experimente',
+            subtitle: (context) async =>
+                'Neue Funktionen zum Ausprobieren, z. B. neues Unterricht-Design',
+            routePath: SettingsDeepLinks.experiments,
+            screen: (context) async =>
+                context.push(SettingsDeepLinks.experiments),
           ),
           SettingsTile(
             icon: Icons.info_outline_rounded,

@@ -78,3 +78,8 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 ## Stand 2026-11-29 (Nachtrag): Startseite nach Test
 - Resize-Test: Der grüne Rahmen folgt jetzt stufenlos dem Finger (Live-Größe), nur die anderen Kacheln ordnen sich nach der Zielgröße neu; eingerastet wird beim Loslassen.
 - Optionaler Inhalt auf den Kacheln wieder entfernt (Nutzer: "wie davor"): keine Schalter mehr, `_TileContent` gelöscht.
+
+## Stand 2026-11-30: Experimente-Menü
+- Einstellungen → Speicher & App → "Experimente" (`subsettings/experiments.dart`, Route `/common/settings/experiments`). Dort liegt der Schalter "Neues Unterricht-Design" (`new-lessons-ui`, Standard aus). Der alte Tile in "Bereiche" ist weg.
+- Kachel-Inhalte bleiben wie vor dem Startseiten-Umbau (nur die Live-Zeile der Vertretungs-Kachel); der Versuch mit Inhalt auf allen Kacheln wurde verworfen.
+- Build-Nummern: Android/Wear = höchster `build-N` + 1 (nächster: build-77), iOS/macOS/Windows/Garmin zählen eigene Tags.

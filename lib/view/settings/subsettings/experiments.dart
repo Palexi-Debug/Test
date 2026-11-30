@@ -1,0 +1,55 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lanis/applets/lessons/student/my_lessons_page.dart'
+    show newLessonsUiKey;
+import 'package:lanis/view/settings/settings_page_builder.dart';
+import 'package:liblanis/liblanis.dart';
+
+/// Experimente: neue Funktionen zum Ausprobieren, standardmäßig aus.
+class ExperimentsSettings extends ConsumerSettingsColours {
+  final bool showBackButton;
+  const ExperimentsSettings({super.key, this.showBackButton = true});
+
+  @override
+  ConsumerState<ExperimentsSettings> createState() =>
+      _ExperimentsSettingsState();
+}
+
+class _ExperimentsSettingsState
+    extends ConsumerSettingsColoursState<ExperimentsSettings> {
+  @override
+  Widget build(BuildContext context) {
+    final shared = ref.watch(sharedOverAccountSettingsProvider);
+    final scheme = Theme.of(context).colorScheme;
+    return SettingsPage(
+      backgroundColor: backgroundColor,
+      title: const Text('Experimente'),
+      showBackButton: widget.showBackButton,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16.0),
+      children: [
+        Text(
+          'Neue Funktionen zum Ausprobieren. Sie sind standardmäßig aus und '
+          'können sich noch ändern.',
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 16),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.school_rounded),
+          title: const Text('Neues Unterricht-Design'),
+          subtitle: const Text(
+            'Unterricht mit Reitern: Übersicht, Hausaufgaben und Anwesenheit '
+            '(Fehlstunden). Aus = klassische Kursliste.',
+          ),
+          value: shared.getString(newLessonsUiKey) == '1',
+          onChanged: (v) {
+            shared.setString(newLessonsUiKey, v ? '1' : '0');
+            setState(() {});
+          },
+        ),
+      ],
+    );
+  }
+}
