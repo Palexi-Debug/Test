@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lanis/widgets/adaptive_columns.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lanis/applets/data_storage/data_storage_root_view.dart';
@@ -249,11 +250,23 @@ class _NewStorageViewState extends ConsumerState<NewStorageView> {
                         ),
                         if (folders.isNotEmpty) ...[
                           const _SectionLabel('Ordner'),
-                          for (final f in folders) _FolderCard(folder: f),
+                          AdaptiveColumns(
+                            minColumnWidth: 340,
+                            maxColumns: 4,
+                            children: [
+                              for (final f in folders) _FolderCard(folder: f),
+                            ],
+                          ),
                         ],
                         if (files.isNotEmpty) ...[
                           const _SectionLabel('Dateien'),
-                          for (final f in files) _FileCard(file: f),
+                          AdaptiveColumns(
+                            minColumnWidth: 340,
+                            maxColumns: 4,
+                            children: [
+                              for (final f in files) _FileCard(file: f),
+                            ],
+                          ),
                         ],
                       ],
                     ),

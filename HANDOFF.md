@@ -104,3 +104,10 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Einstellungen > Experimente: "Neuer Dateispeicher" (`new-storage-ui`) und "Neuer Kalender" (`new-calendar-ui`), Standard aus; klassische Ansichten unverändert.
 - Dateispeicher: `data_storage/data_storage_new_view.dart` (`NewStorageView` für Wurzel und Unterordner; Weichen `DataStorageHome` in definition.dart und `DataStorageNodeSwitch` in routes.dart). Ordner/Dateien als Karten, Größe + Datum, Symbol "Auf dem Gerät", Filter im Ordner, Sortierung A–Z/Z–A, Herunterziehen, globale Suche in der Wurzel (bestehende `AsyncSearchAnchor`).
 - Kalender: `calendar/calendar_new_view.dart` (`NewCalendarView`, Weiche `CalendarHome` in definition.dart). Reiter "Agenda" (120 Tage ab heute nach Tagen) und "Monat" (TableCalendar + Tagesliste), Suche (fuzzy), "Heute"-Knopf; Termindetails über das bestehende `CalendarEventBottomSheet`.
+
+## Stand 2026-11-30 (spät): Tablet-/DeX-Support (ungebaut)
+- Neu `lib/widgets/adaptive_columns.dart`: `AdaptiveColumns` (Spaltenzahl nach Breite, Elemente reihum verteilt) und `DragWithMouseScrollBehavior` (Scrollen per Maus ziehen, in `main.dart` als `scrollBehavior`).
+- Startseite: automatische Spalten 2/3/4/5/6/7 ab 0/600/900/1200/1500/1800 px, manuell 1–7.
+- Mehrspaltig: Unterricht (klassisch + "Mein Unterricht"-Übersicht, Inhalt ab 1400 px begrenzt), Dateispeicher (klassisch + neu), neuer Kalender (Agenda bis 3 Spalten; Monatsansicht ab 820 px zweigeteilt: Raster links, Tagesliste rechts).
+- Manifest: `resizeableActivity="true"` ausdrücklich gesetzt (configChanges waren schon vollständig).
+- Vertretungsplan nutzte schon Masonry (Breite/350), Nachrichten/Einstellungen haben Split-View.

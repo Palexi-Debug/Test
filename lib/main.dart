@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:lanis/widgets/adaptive_columns.dart';
+
 import 'package:lanis/view/wear/wear_mode.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dynamic_color/dynamic_color.dart';
@@ -216,6 +218,7 @@ class App extends ConsumerWidget {
 
         return MaterialApp.router(
           title: 'Schulportal',
+          scrollBehavior: const DragWithMouseScrollBehavior(),
           theme: lightTheme,
           darkTheme: darkTheme,
           themeMode: mode,

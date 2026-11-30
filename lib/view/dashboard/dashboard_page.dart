@@ -296,7 +296,16 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                 SettingsSegmentField<int>(
                   label: 'Spalten',
                   value: _columns,
-                  options: const {0: 'Auto', 1: '1', 2: '2', 3: '3', 4: '4'},
+                  options: const {
+                    0: 'Auto',
+                    1: '1',
+                    2: '2',
+                    3: '3',
+                    4: '4',
+                    5: '5',
+                    6: '6',
+                    7: '7',
+                  },
                   onChanged: (v) => update(() => _columns = v),
                 ),
                 SettingsSegmentField<int>(
@@ -553,7 +562,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       body: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final autoColumns = width >= 900
+          final autoColumns = width >= 1800
+              ? 7
+              : width >= 1500
+              ? 6
+              : width >= 1200
+              ? 5
+              : width >= 900
               ? 4
               : width >= 600
               ? 3

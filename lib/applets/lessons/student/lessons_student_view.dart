@@ -6,6 +6,7 @@ import 'package:lanis/applets/lessons/definition.dart';
 import 'package:lanis/widgets/combined_applet_builder.dart';
 import 'package:liblanis/liblanis.dart';
 
+import 'package:lanis/widgets/adaptive_columns.dart';
 import 'lesson_list_tile.dart';
 
 class LessonsStudentView extends ConsumerStatefulWidget {
@@ -155,21 +156,25 @@ class _LessonsStudentViewState extends ConsumerState<LessonsStudentView>
                 body: RefreshIndicator(
                   onRefresh: () => refresh!(),
                   child: lessons.isNotEmpty
-                      ? ListView.builder(
-                          itemCount: lessons.length,
-                          itemBuilder: (BuildContext context, int index) =>
-                              Padding(
-                                padding: EdgeInsets.only(
-                                  top: 4,
-                                  bottom: index == lessons.length - 1 ? 80 : 0,
-                                  left: 8,
-                                  right: 8,
-                                ),
-                                child: LessonListTile(
-                                  lesson: lessons[index],
-                                  accountType: accountType,
-                                ),
-                              ),
+                      ? ListView(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
+                          children: [
+                            AdaptiveColumns(
+                              minColumnWidth: 380,
+                              maxColumns: 4,
+                              spacing: 8,
+                              children: [
+                                for (final lesson in lessons)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: LessonListTile(
+                                      lesson: lesson,
+                                      accountType: accountType,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
                         )
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.center,

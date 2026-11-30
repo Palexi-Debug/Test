@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html_unescape/html_unescape.dart';
 import 'package:lanis/applets/calendar/calendar_event_sheet.dart';
+import 'package:lanis/widgets/adaptive_columns.dart';
 import 'package:lanis/applets/calendar/calendar_fuzzy_search.dart';
 import 'package:lanis/applets/calendar/calendar_search_result_tile.dart';
 import 'package:lanis/applets/calendar/calendar_view.dart';
@@ -278,7 +279,15 @@ class _NewCalendarViewState extends ConsumerState<NewCalendarView>
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       children: [
-        for (final entry in days.entries) ...[
+        AdaptiveColumns(
+          minColumnWidth: 380,
+          maxColumns: 3,
+          spacing: 16,
+          children: [
+        for (final entry in days.entries)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
             child: Text(
@@ -292,7 +301,10 @@ class _NewCalendarViewState extends ConsumerState<NewCalendarView>
             ),
           ),
           for (final e in entry.value) _eventCard(context, e, entry.key),
-        ],
+            ],
+          ),
+          ],
+        ),
       ],
     );
   }
@@ -381,8 +393,8 @@ class _NewCalendarViewState extends ConsumerState<NewCalendarView>
   Widget _month(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dayEvents = _eventsOn(_selected);
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+    final wide = MediaQuery.sizeOf(context).width >= 820;
+    final grid = Column(
       children: [
         TableCalendar<CalendarEvent>(
           locale: AppLocalizations.of(context).locale,
@@ -422,7 +434,11 @@ class _NewCalendarViewState extends ConsumerState<NewCalendarView>
           }),
           onPageChanged: (f) => _focused = f,
         ),
-        const Divider(height: 1),
+      ],
+    );
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
           child: Text(
@@ -455,6 +471,33 @@ class _NewCalendarViewState extends ConsumerState<NewCalendarView>
             ),
           ),
       ],
+    );
+    if (wide) {
+      // Tablet / DeX: Monatsraster links, Tagesliste rechts, beide scrollen.
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 5,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 6, 24),
+              child: grid,
+            ),
+          ),
+          const VerticalDivider(width: 1),
+          Expanded(
+            flex: 4,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: list,
+            ),
+          ),
+        ],
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [grid, const Divider(height: 1), list],
     );
   }
 }

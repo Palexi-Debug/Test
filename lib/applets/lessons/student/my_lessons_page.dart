@@ -6,6 +6,7 @@ import 'package:lanis/applets/lessons/definition.dart';
 import 'package:lanis/applets/lessons/student/lessons_student_view.dart';
 import 'package:lanis/applets/lessons/student/attendances.dart'
     show getCombinedAttendances;
+import 'package:lanis/widgets/adaptive_columns.dart';
 import 'package:lanis/widgets/combined_applet_builder.dart';
 import 'package:lanis/widgets/format_text.dart';
 import 'package:liblanis/liblanis.dart';
@@ -239,12 +240,20 @@ class _MyLessonsViewState extends State<_MyLessonsView> {
     return sum;
   }
 
+  /// Auf sehr breiten Bildschirmen Inhalt begrenzen (max. ca. 1400 px).
+  double _sidePad(double w) => w > 1400 ? (w - 1400) / 2 : 0;
+
   Widget _scrollable(List<Widget> children) {
     return RefreshIndicator(
       onRefresh: widget.onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+        padding: EdgeInsets.fromLTRB(
+          12 + _sidePad(MediaQuery.sizeOf(context).width),
+          12,
+          12 + _sidePad(MediaQuery.sizeOf(context).width),
+          32,
+        ),
         children: children,
       ),
     );
@@ -272,6 +281,10 @@ class _MyLessonsViewState extends State<_MyLessonsView> {
     }
     final scheme = Theme.of(context).colorScheme;
     return [
+      AdaptiveColumns(
+        minColumnWidth: 380,
+        maxColumns: 4,
+        children: [
       for (final l in lessons)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -360,6 +373,8 @@ class _MyLessonsViewState extends State<_MyLessonsView> {
             ),
           ),
         ),
+        ],
+      ),
     ];
   }
 

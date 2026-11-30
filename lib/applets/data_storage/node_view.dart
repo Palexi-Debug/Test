@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lanis/widgets/adaptive_columns.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lanis/applets/data_storage/folder_listtile.dart';
 import 'package:lanis/generated/l10n.dart';
@@ -84,7 +85,16 @@ class _DataStorageNodeViewState extends ConsumerState<DataStorageNodeView> {
                 ],
               ),
             )
-          : ListView(children: getListTiles()),
+          : ListView(
+              children: [
+                AdaptiveColumns(
+                  minColumnWidth: 360,
+                  maxColumns: 4,
+                  spacing: 8,
+                  children: getListTiles(),
+                ),
+              ],
+            ),
     );
   }
 }
