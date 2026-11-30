@@ -42,7 +42,7 @@ module DataStore {
     // Kaputte Eintraege aussortieren, damit die Anzeige nie abstuerzt.
     function cleanLessons(a as Array) as Array {
         var out = [];
-        for (var i = 0; i < a.size(); i++) {
+        for (var i = 0; i < a.size() && i < 12; i++) {
             var l = a[i];
             if (l instanceof Dictionary && (l["s"] instanceof Number) && (l["e"] instanceof Number)) {
                 out.add({"s" => l["s"], "e" => l["e"], "n" => str(l["n"]), "r" => str(l["r"])});
@@ -53,7 +53,7 @@ module DataStore {
 
     function cleanSubs(a as Array) as Array {
         var out = [];
-        for (var i = 0; i < a.size(); i++) {
+        for (var i = 0; i < a.size() && i < 12; i++) {
             var s = a[i];
             if (s instanceof Dictionary) {
                 out.add({"std" => str(s["std"]), "fach" => str(s["fach"]), "art" => str(s["art"]),

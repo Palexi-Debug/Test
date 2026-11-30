@@ -18,10 +18,14 @@ class SchulportalApp extends Application.AppBase {
     }
 
     function onPhoneMessage(msg as Communications.PhoneAppMessage) as Void {
-        var data = msg.data;
-        if (data instanceof Dictionary) {
-            DataStore.update(data);
-            WatchUi.requestUpdate();
+        // Eine kaputte Nachricht darf die App nie abstuerzen lassen.
+        try {
+            var data = msg.data;
+            if (data instanceof Dictionary) {
+                DataStore.update(data);
+                WatchUi.requestUpdate();
+            }
+        } catch (e) {
         }
     }
 
