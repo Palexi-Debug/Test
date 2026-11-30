@@ -12,7 +12,7 @@ import 'package:lanis/view/settings/settings_page_builder.dart';
 import 'package:liblanis/liblanis.dart';
 
 /// Experimente: neue Funktionen zum Ausprobieren, standardmäßig aus.
-/// Neu in build-77: Neues Unterricht-Design.
+/// Enthält: Unterricht, Stundenplan anpassen, Dateispeicher, Kalender.
 class ExperimentsSettings extends ConsumerSettingsColours {
   final bool showBackButton;
   const ExperimentsSettings({super.key, this.showBackButton = true});
