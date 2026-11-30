@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lanis/applets/lessons/student/my_lessons_page.dart'
     show newLessonsUiKey;
+import 'package:lanis/applets/timetable/student/student_timetable_settings_new.dart'
+    show newTimetableSettingsKey;
 import 'package:lanis/view/settings/settings_page_builder.dart';
 import 'package:liblanis/liblanis.dart';
 
@@ -47,6 +49,21 @@ class _ExperimentsSettingsState
           value: shared.getString(newLessonsUiKey) == '1',
           onChanged: (v) {
             shared.setString(newLessonsUiKey, v ? '1' : '0');
+            setState(() {});
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.edit_calendar_rounded),
+          title: const Text('Neues Menü „Stundenplan anpassen“'),
+          subtitle: const Text(
+            'Übersichtlicher: eigene Stunden als Karten, Uhrzeit-Auswahl mit '
+            'Zusammenfassung, ausgeblendete Stunden mit „Einblenden“. '
+            'Aus = klassisches Menü.',
+          ),
+          value: shared.getString(newTimetableSettingsKey) == '1',
+          onChanged: (v) {
+            shared.setString(newTimetableSettingsKey, v ? '1' : '0');
             setState(() {});
           },
         ),

@@ -89,3 +89,4 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Hinzufügen-Fenster: Tag als Chips, Von/Bis nur aus Unterrichtsstunden (ohne Pausen) mit Uhrzeit, Woche als Chips, Zusammenfassung und Fehlermeldung wenn Ende vor Beginn. Speicherformat (`custom-lessons`, `hidden-lessons`) unverändert.
 - Ausgeblendete Stunden: Karte mit "Einblenden".
 - Bekannter Fehler im alten Code behoben: Dauer wurde beim Vorbelegen falsch (1 statt Zeilenanzahl) gesetzt.
+- Das neue Menü ist ein Experiment: Einstellungen > Experimente > "Neues Menü Stundenplan anpassen" (`new-timetable-settings-ui`, Standard aus). Weiche: `TimetableSettingsEntry` in `student_timetable_settings_new.dart`; klassisches Menü bleibt unverändert in `student_timetable_settings.dart`.

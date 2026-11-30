@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liblanis/liblanis.dart';
 import 'package:lanis/utils/liblanis_ui.dart';
+import 'package:intl/intl.dart';
 import 'package:lanis/applets/conversations/view/shared.dart';
 import 'package:lanis/applets/timetable/definition.dart';
 import 'package:lanis/applets/timetable/student/timetable_helper.dart';
@@ -11,18 +14,7 @@ import 'package:lanis/utils/root_nav.dart';
 import 'package:lanis/view/settings/settings_page_builder.dart';
 import 'package:lanis/widgets/combined_applet_builder.dart';
 
-const List<String> _dayShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const List<String> _dayLong = [
-  'Montag',
-  'Dienstag',
-  'Mittwoch',
-  'Donnerstag',
-  'Freitag',
-  'Samstag',
-  'Sonntag',
-];
 
-/// "Stundenplan anpassen": eigene Stunden hinzufügen und Stunden ausblenden.
 class StudentTimetableSettings extends ConsumerSettingsColours {
   final Function? openDrawerCb;
   final bool showBack;
@@ -39,22 +31,15 @@ class StudentTimetableSettings extends ConsumerSettingsColours {
 
 class _StudentTimetableSettingsState
     extends ConsumerSettingsColoursState<StudentTimetableSettings> {
-  String _time(BuildContext context, SphTimeOfDay t) =>
-      t.toFlutter().format(context);
-
-  String _range(BuildContext context, TimetableSubject l) =>
-      '${_time(context, l.startTime)} – ${_time(context, l.endTime)}';
-
-  int _mins(SphTimeOfDay t) => t.hour * 60 + t.minute;
-
-  String _hourName(TimeTableRow h) {
-    final n = int.tryParse(h.label.trim());
-    return n != null ? '$n. Stunde' : h.label;
+  List<TimetableDay> getSelectedPlan(
+    TimeTable data,
+    TimeTableType selectedType,
+  ) {
+    if (selectedType == TimeTableType.own) {
+      return data.planForOwn ?? const [];
+    }
+    return data.planForAll ?? const [];
   }
-
-  // -------------------------------------------------------------------------
-  // Eigene Stunde hinzufügen / bearbeiten
-  // -------------------------------------------------------------------------
 
   void showCustomLessonDialog(
     TimeTable currentTimetable,
@@ -64,7 +49,7 @@ class _StudentTimetableSettingsState
     int currentDay, {
     TimetableSubject? lesson,
   }) {
-    final List<TimeTableRow>? hours = currentTimetable.hours;
+    List<TimeTableRow>? hours = currentTimetable.hours;
     if (hours == null || hours.length <= 1) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -72,42 +57,38 @@ class _StudentTimetableSettingsState
       );
       return;
     }
-
-    // Auswahl nur aus echten Unterrichtsstunden (ohne Pausen).
-    var choices = [
-      for (var i = 0; i < hours.length; i++)
-        if (hours[i].type == TimeTableRowType.lesson) i,
-    ];
-    if (choices.isEmpty) choices = List.generate(hours.length, (i) => i);
-
-    final badges = (currentTimetable.planForAll ?? const [])
-        .expand((day) => day.map((l) => l.badge))
-        .whereType<String>()
+    TimeTableRow startTime = hours[0];
+    TimeTableRow endTime = hours[1];
+    int selectedWeek = 0;
+    List<String?> allBadges = (currentTimetable.planForAll ?? const [])
+        .expand((day) => day.map((lesson) => lesson.badge))
+        .where((badge) => badge != null)
         .toSet()
         .toList();
-
-    final nameController = TextEditingController(text: lesson?.name ?? '');
-    final teacherController = TextEditingController(text: lesson?.lehrer ?? '');
-    final roomController = TextEditingController(text: lesson?.raum ?? '');
-
-    int startIdx = choices.first;
-    int endIdx = choices.first;
-    String? badge = lesson?.badge;
+    final String noBadge = '-';
+    final TextEditingController nameController = TextEditingController();
+    final TextEditingController teacherController = TextEditingController();
+    final TextEditingController roomController = TextEditingController();
+    int duration = 1;
     int day = currentDay;
+    const dayNames = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 
     if (lesson != null) {
-      final s = hours.indexWhere(
-        (h) =>
-            h.type == TimeTableRowType.lesson &&
-            _mins(h.startTime) == _mins(lesson.startTime),
+      nameController.text = lesson.name ?? '';
+      teacherController.text = lesson.lehrer ?? '';
+      roomController.text = lesson.raum ?? '';
+      startTime = hours.firstWhere(
+        (hour) => hour.startTime == lesson.startTime,
+        orElse: () => hours.first,
       );
-      final e = hours.indexWhere(
-        (h) =>
-            h.type == TimeTableRowType.lesson &&
-            _mins(h.endTime) == _mins(lesson.endTime),
+      endTime = hours.firstWhere(
+        (hour) => hour.endTime == lesson.endTime,
+        orElse: () => hours.last,
       );
-      if (s >= 0) startIdx = s;
-      endIdx = e >= 0 ? e : startIdx;
+      selectedWeek = lesson.badge == null
+          ? 0
+          : allBadges.indexOf(lesson.badge) + 1;
+      duration = lesson.duration;
     }
 
     showRootModalBottomSheet(
@@ -115,401 +96,213 @@ class _StudentTimetableSettingsState
       useSafeArea: true,
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) {
-        final scheme = Theme.of(sheetContext).colorScheme;
-        final text = Theme.of(sheetContext).textTheme;
+      builder: (context1) {
         return Padding(
           padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 24.0,
+            bottom: MediaQuery.of(context1).viewInsets.bottom + 32.0,
             right: 16.0,
             left: 16.0,
-            top: 4.0,
+            top: 16.0,
           ),
           child: StatefulBuilder(
-            builder: (sheetContext, setSheet) {
-              final valid =
-                  nameController.text.trim().isNotEmpty && startIdx <= endIdx;
-              final lessonCount = choices
-                  .where((i) => i >= startIdx && i <= endIdx)
-                  .length;
-              final summary = startIdx > endIdx
-                  ? 'Das Ende liegt vor dem Beginn.'
-                  : '${_dayLong[day]} · '
-                        '${_time(sheetContext, hours[startIdx].startTime)} – '
-                        '${_time(sheetContext, hours[endIdx].endTime)} · '
-                        '$lessonCount ${lessonCount == 1 ? 'Stunde' : 'Stunden'}'
-                        '${badge != null ? ' · ${AppLocalizations.of(sheetContext).timetableWeek(badge!)}' : ''}';
-
-              Widget label(String t) => Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 6),
-                child: Text(
-                  t,
-                  style: text.labelLarge?.copyWith(color: scheme.primary),
-                ),
-              );
-
+            builder: (context1, setState) {
               return SingleChildScrollView(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      lesson == null
-                          ? 'Eigene Stunde hinzufügen'
-                          : 'Stunde bearbeiten',
-                      style: text.titleLarge,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 16.0,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    onChanged: (value) {
+                      setState(() {});
+                    },
+                    decoration: InputDecoration(
+                      labelText: '${AppLocalizations.of(context).lessonName}*',
+                      helperText: '*${AppLocalizations.of(context).required}',
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'z. B. eine AG oder Nachhilfe. Sie erscheint in deinem '
-                      'Stundenplan und wird nur in dieser App gespeichert.',
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                  ),
+                  Row(
+                    spacing: 8.0,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: teacherController,
+                          onChanged: (value) {
+                            setState(() {});
+                          },
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.of(context).teacher,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: nameController,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (_) => setSheet(() {}),
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.edit_outlined),
-                        labelText:
-                            '${AppLocalizations.of(sheetContext).lessonName}*',
-                        helperText:
-                            '*${AppLocalizations.of(sheetContext).required}',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: teacherController,
-                            decoration: InputDecoration(
-                              prefixIcon: const Icon(Icons.person_outline),
-                              labelText: AppLocalizations.of(
-                                sheetContext,
-                              ).teacher,
-                            ),
+                      Expanded(
+                        child: TextField(
+                          controller: roomController,
+                          decoration: InputDecoration(
+                            labelText: AppLocalizations.of(context).room,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: roomController,
-                            decoration: InputDecoration(
-                              prefixIcon: const Icon(Icons.meeting_room_outlined),
-                              labelText: AppLocalizations.of(sheetContext).room,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    label('Tag'),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (var i = 0; i < 7; i++)
-                          ChoiceChip(
-                            label: Text(_dayShort[i]),
-                            selected: day == i,
-                            onSelected: (_) => setSheet(() => day = i),
-                          ),
-                      ],
-                    ),
-                    label('Uhrzeit'),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownMenu<int>(
-                            expandedInsets: EdgeInsets.zero,
-                            label: const Text('Von'),
-                            initialSelection: startIdx,
-                            onSelected: (v) {
-                              if (v != null) setSheet(() => startIdx = v);
-                            },
-                            dropdownMenuEntries: [
-                              for (final i in choices)
-                                DropdownMenuEntry(
-                                  value: i,
-                                  label:
-                                      '${_hourName(hours[i])} · ${_time(sheetContext, hours[i].startTime)}',
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: DropdownMenu<int>(
-                            expandedInsets: EdgeInsets.zero,
-                            label: const Text('Bis'),
-                            initialSelection: endIdx,
-                            onSelected: (v) {
-                              if (v != null) setSheet(() => endIdx = v);
-                            },
-                            dropdownMenuEntries: [
-                              for (final i in choices)
-                                DropdownMenuEntry(
-                                  value: i,
-                                  label:
-                                      '${_hourName(hours[i])} · ${_time(sheetContext, hours[i].endTime)}',
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (badges.isNotEmpty) ...[
-                      label('Woche'),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('Jede Woche'),
-                            selected: badge == null,
-                            onSelected: (_) => setSheet(() => badge = null),
-                          ),
-                          for (final b in badges)
-                            ChoiceChip(
-                              label: Text(
-                                AppLocalizations.of(sheetContext).timetableWeek(b),
-                              ),
-                              selected: badge == b,
-                              onSelected: (_) => setSheet(() => badge = b),
-                            ),
-                        ],
                       ),
                     ],
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: startIdx > endIdx
-                            ? scheme.errorContainer
-                            : scheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            startIdx > endIdx
-                                ? Icons.error_outline
-                                : Icons.event_available_outlined,
-                            size: 20,
-                            color: startIdx > endIdx
-                                ? scheme.onErrorContainer
-                                : scheme.onSecondaryContainer,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              summary,
-                              style: TextStyle(
-                                color: startIdx > endIdx
-                                    ? scheme.onErrorContainer
-                                    : scheme.onSecondaryContainer,
+                  ),
+                  DropdownMenu<int>(
+                    expandedInsets: EdgeInsets.zero,
+                    label: const Text('Tag'),
+                    initialSelection: day,
+                    onSelected: (value) {
+                      if (value != null) setState(() => day = value);
+                    },
+                    dropdownMenuEntries: [
+                      for (var i = 0; i < 7; i++)
+                        DropdownMenuEntry(value: i, label: dayNames[i]),
+                    ],
+                  ),
+                  Row(
+                    spacing: 8.0,
+                    children: [
+                      DropdownMenu(
+                        width: 100,
+                        initialSelection: startTime.label,
+                        onSelected: (value) {
+                          setState(() {
+                            startTime = hours.firstWhere(
+                              (hour) => hour.label == value,
+                            );
+                            duration =
+                                hours.indexOf(endTime) -
+                                hours.indexOf(startTime) +
+                                1;
+                          });
+                        },
+                        dropdownMenuEntries: hours
+                            .map(
+                              (hour) => DropdownMenuEntry(
+                                value: hour.label,
+                                label: hour.label,
                               ),
-                            ),
-                          ),
-                        ],
+                            )
+                            .toList(),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => popRootDialog(sheetContext),
-                            child: const Text('Abbrechen'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 2,
-                          child: FilledButton.icon(
-                            icon: const Icon(Icons.check),
-                            onPressed: !valid
-                                ? null
-                                : () {
-                                    final name = nameController.text.trim();
-                                    final duration = endIdx - startIdx + 1;
-                                    final newLesson = TimetableSubject(
-                                      id: 'custom${name.replaceAll('-', '_')}-$day-${hours[startIdx].startTime.hour}-${hours[startIdx].startTime.minute}',
-                                      name: name,
-                                      raum: roomController.text.trim().isEmpty
-                                          ? null
-                                          : roomController.text.trim(),
-                                      lehrer: teacherController.text.trim(),
-                                      badge: badge,
-                                      duration: duration,
-                                      startTime: hours[startIdx].startTime,
-                                      endTime: hours[endIdx].endTime,
-                                      stunde: startIdx,
-                                    );
-
-                                    if (settings['custom-lessons'] == null) {
-                                      settings['custom-lessons'] = ',,,,,,,'
-                                          .split(',')
-                                          .map((_) => [])
-                                          .toList();
-                                    }
-                                    final List<List<TimetableSubject>> days =
-                                        TimeTableHelper.getCustomLessons(
-                                          settings,
-                                        ) ??
-                                        List.generate(
-                                          7,
-                                          (_) => <TimetableSubject>[],
-                                        );
-                                    while (days.length <= 6) {
-                                      days.add(<TimetableSubject>[]);
-                                    }
-                                    if (lesson != null) {
-                                      days[currentDay].remove(lesson);
-                                    }
-                                    days[day].add(newLesson);
-
-                                    updateSettings('custom-lessons', days);
-                                    popRootDialog(sheetContext);
-                                    if (mounted) {
-                                      showSnackbar(
-                                        context,
-                                        AppLocalizations.of(
+                      Text('-'),
+                      DropdownMenu(
+                        width: 100,
+                        initialSelection: endTime.label,
+                        onSelected: (value) {
+                          setState(() {
+                            endTime = hours.firstWhere(
+                              (hour) => hour.label == value,
+                            );
+                            duration =
+                                hours.indexOf(endTime) -
+                                hours.indexOf(startTime) +
+                                1;
+                          });
+                        },
+                        dropdownMenuEntries: hours
+                            .map(
+                              (hour) => DropdownMenuEntry(
+                                value: hour.label,
+                                label: hour.label,
+                              ),
+                            )
+                            .toList(),
+                      ),
+                      if (allBadges.isNotEmpty)
+                        DropdownMenu(
+                          width: 130.0,
+                          label: Text(AppLocalizations.of(context).week),
+                          initialSelection: [
+                            noBadge,
+                            ...allBadges,
+                          ][selectedWeek],
+                          onSelected: (value) {
+                            setState(() {
+                              selectedWeek = [
+                                noBadge,
+                                ...allBadges,
+                              ].indexOf(value!);
+                            });
+                          },
+                          dropdownMenuEntries: [noBadge, ...allBadges]
+                              .map(
+                                (badge) => DropdownMenuEntry(
+                                  value: badge,
+                                  label: badge != noBadge
+                                      ? AppLocalizations.of(
                                           context,
-                                        ).lessonAdded(newLesson.name!),
-                                      );
-                                    }
-                                  },
-                            label: Text(
-                              lesson == null ? 'Hinzufügen' : 'Speichern',
-                            ),
-                          ),
+                                        ).timetableWeek(badge ?? '')
+                                      : badge!,
+                                ),
+                              )
+                              .toList(),
                         ),
-                      ],
+                    ],
+                  ),
+                  ElevatedButton(
+                    onPressed:
+                        (nameController.text.isNotEmpty &&
+                            hours.indexOf(startTime) <= hours.indexOf(endTime))
+                        ? () {
+                            TimetableSubject newLesson = TimetableSubject(
+                              id: 'custom${nameController.text.replaceAll('-', '_')}-$day-${startTime.startTime.hour}-${startTime.startTime.minute}',
+                              name: nameController.text,
+                              raum: roomController.text.isEmpty
+                                  ? null
+                                  : roomController.text,
+                              lehrer: teacherController.text,
+                              badge: selectedWeek == 0
+                                  ? null
+                                  : allBadges[selectedWeek - 1],
+                              duration: duration,
+                              startTime: startTime.startTime,
+                              endTime: endTime.endTime,
+                              stunde: hours.indexOf(startTime),
+                            );
+
+                            if (settings['custom-lessons'] == null) {
+                              settings['custom-lessons'] = ',,,,,,,'
+                                  .split(',')
+                                  .map((_) => [])
+                                  .toList();
+                            }
+
+                            List<List<TimetableSubject>> days =
+                                TimeTableHelper.getCustomLessons(settings) ??
+                                List.generate(7, (_) => <TimetableSubject>[]);
+                            while (days.length <= 6) {
+                              days.add(<TimetableSubject>[]);
+                            }
+
+                            if (lesson != null) {
+                              days[currentDay].remove(lesson);
+                            }
+                            days[day].add(newLesson);
+
+                            updateSettings('custom-lessons', days);
+                            popRootDialog(context1);
+                            showSnackbar(
+                              context,
+                              AppLocalizations.of(
+                                context,
+                              ).lessonAdded(newLesson.name!),
+                            );
+                          }
+                        : null,
+                    child: Text(
+                      lesson == null
+                          ? AppLocalizations.of(context).addLesson
+                          : AppLocalizations.of(context).editLesson,
                     ),
-                  ],
-                ),
-              );
+                  ),
+                ],
+              ));
             },
           ),
         );
       },
     );
   }
-
-  // -------------------------------------------------------------------------
-  // Bausteine
-  // -------------------------------------------------------------------------
-
-  Widget _section(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 22, color: scheme.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _hint(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    ),
-  );
-
-  Widget _chip(BuildContext context, String text, {IconData? icon}) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 14, color: scheme.onSecondaryContainer),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            text,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onSecondaryContainer,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _lessonTitle(BuildContext context, TimetableSubject l) {
-    final details = [
-      if ((l.raum ?? '').isNotEmpty) l.raum!,
-      if ((l.lehrer ?? '').isNotEmpty) l.lehrer!,
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l.name ?? '',
-          style: Theme.of(context).textTheme.titleSmall,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 2),
-        Text(
-          [_range(context, l), ...details].join(' · '),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        if (l.badge != null) ...[
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _chip(
-              context,
-              AppLocalizations.of(context).timetableWeek(l.badge!),
-              icon: Icons.date_range_outlined,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // Seite
-  // -------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -536,91 +329,244 @@ class _StudentTimetableSettingsState
           parser: ref.watch(timetableParserProvider),
           phpUrl: timeTableDefinition.appletPhpUrl,
           settingsDefaults: timeTableDefinition.settingsDefaults,
-          accountType:
-              session.accountTypeOrNull ??
+          accountType: session.accountTypeOrNull ??
               ref.read(activeAccountProvider)?.accountType ??
               AccountType.student,
           builder: (context, timetable, _, settings, updateSettings, refresh) {
             final ids = settings['hidden-lessons'];
-            final Map<int, List<TimetableSubject>> hidden = {};
-            for (final (dayIndex, day)
-                in (timetable.planForAll ?? const []).indexed) {
-              hidden[dayIndex] = [];
+            Map<int, List<TimetableSubject>> lessons = {};
+
+            for (var (dayIndex, day) in (timetable.planForAll ?? const []).indexed) {
+              lessons[dayIndex] = [];
               if (ids == null) continue;
-              for (final lesson in day) {
-                if (ids.contains(lesson.id)) hidden[dayIndex]!.add(lesson);
+              for (var lesson in day) {
+                if (!ids.contains(lesson.id)) continue;
+                lessons[dayIndex]!.add(lesson);
               }
             }
 
-            final List<List<TimetableSubject>>? customLessons =
+            List<List<TimetableSubject>>? customLessons =
                 TimeTableHelper.getCustomLessons(settings);
 
-            List<TimetableSubject> customOf(int d) {
-              if (customLessons == null || d >= customLessons.length) {
-                return <TimetableSubject>[];
-              }
-              return customLessons[d];
-            }
-
-            final scheme = Theme.of(context).colorScheme;
-            final today = DateTime.now().weekday - 1; // 0 = Montag
+            // Prefer locale weekday names; fall back if symbols are empty
+            // (some Platform.localeName values yield an empty WEEKDAYS list).
+            final symbols = DateFormat.EEEE(
+              Platform.localeName,
+            ).dateSymbols.WEEKDAYS;
+            final List<String> weekDays = symbols.length >= 7
+                ? (symbols.sublist(1)..add(symbols.first))
+                : const [
+                    'Monday',
+                    'Tuesday',
+                    'Wednesday',
+                    'Thursday',
+                    'Friday',
+                    'Saturday',
+                    'Sunday',
+                  ];
 
             return DefaultTabController(
-              length: 7,
-              initialIndex: today,
+              length: weekDays.length,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Text(
-                      'Passe deinen Stundenplan an: Füge eigene Stunden hinzu '
-                      '(z. B. AG oder Nachhilfe) oder blende Stunden aus, die '
-                      'du nicht hast. Wähle oben den Wochentag.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
                   TabBar(
-                    tabs: [
-                      for (var d = 0; d < 7; d++)
-                        Tab(
-                          child: Badge(
-                            isLabelVisible:
-                                customOf(d).isNotEmpty ||
-                                (hidden[d]?.isNotEmpty ?? false),
-                            label: Text(
-                              '${customOf(d).length + (hidden[d]?.length ?? 0)}',
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              child: Text(_dayShort[d]),
-                            ),
-                          ),
-                        ),
-                    ],
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.center,
+                    tabs: weekDays
+                        .map((dayName) => Tab(text: dayName))
+                        .toList(),
                   ),
                   Expanded(
                     child: TabBarView(
-                      children: [
-                        for (var currentDay = 0; currentDay < 7; currentDay++)
-                          _dayPage(
-                            context,
-                            currentDay,
-                            hidden[currentDay] ?? const [],
-                            [...customOf(currentDay)]..sort(
-                              (a, b) => _mins(
-                                a.startTime,
-                              ).compareTo(_mins(b.startTime)),
+                      children: weekDays.map((dayName) {
+                        final currentDay = weekDays.indexOf(dayName);
+                        final dayLessons = lessons[currentDay] ?? [];
+                        final List<TimetableSubject>? customDayLessons =
+                            (customLessons != null &&
+                                currentDay >= 0 &&
+                                currentDay < customLessons.length)
+                            ? customLessons[currentDay]
+                            : null;
+                        return SingleChildScrollView(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              spacing: 8,
+                              children: [
+                                Card(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.all(8.0),
+                                        child: Text(
+                                          AppLocalizations.of(
+                                            context,
+                                          ).hiddenLessons,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.labelLarge,
+                                        ),
+                                      ),
+                                      if (dayLessons.isNotEmpty)
+                                        ...dayLessons.map((lesson) {
+                                          return ListTile(
+                                            dense: true,
+                                            title: Text(lesson.name ?? ''),
+                                            subtitle: Text(
+                                              "${lesson.startTime.toFlutter().format(context)} - ${lesson.endTime.toFlutter().format(context)}",
+                                            ),
+                                            trailing: IconButton(
+                                              icon: Icon(Icons.delete),
+                                              onPressed: () {
+                                                setState(() {
+                                                  updateSettings(
+                                                    'hidden-lessons',
+                                                    settings['hidden-lessons']
+                                                      ..remove(lesson.id),
+                                                  );
+                                                });
+                                              },
+                                            ),
+                                          );
+                                        }),
+                                      if (dayLessons.isEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.all(8.0),
+                                          child: Text(
+                                            AppLocalizations.of(
+                                              context,
+                                            ).hiddenLessonsDescription,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall!
+                                                .copyWith(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                Card(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.all(8.0),
+                                        child: Text(
+                                          AppLocalizations.of(
+                                            context,
+                                          ).customLessons,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.labelLarge,
+                                        ),
+                                      ),
+                                      if (customDayLessons != null &&
+                                          customDayLessons.isNotEmpty)
+                                        ...customDayLessons.map((lesson) {
+                                          return ListTile(
+                                            dense: true,
+                                            title: Text(lesson.name ?? ''),
+                                            subtitle: Text(
+                                              "${lesson.startTime.toFlutter().format(context)} - ${lesson.endTime.toFlutter().format(context)}",
+                                            ),
+                                            trailing: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                IconButton(
+                                                  icon: Icon(Icons.edit),
+                                                  onPressed: () =>
+                                                      showCustomLessonDialog(
+                                                        timetable,
+                                                        updateSettings,
+                                                        settings,
+                                                        customLessons,
+                                                        currentDay,
+                                                        lesson: lesson,
+                                                      ),
+                                                ),
+                                                IconButton(
+                                                  icon: Icon(Icons.delete),
+                                                  onPressed: () {
+                                                    setState(() {
+                                                      customLessons![currentDay]
+                                                          .remove(lesson);
+                                                      updateSettings(
+                                                        'custom-lessons',
+                                                        customLessons,
+                                                      );
+                                                    });
+                                                  },
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8.0,
+                                          vertical: 2.0,
+                                        ),
+                                        child: ElevatedButton(
+                                          onPressed: () =>
+                                              showCustomLessonDialog(
+                                                timetable,
+                                                updateSettings,
+                                                settings,
+                                                customLessons,
+                                                currentDay,
+                                              ),
+                                          child: Text(
+                                            AppLocalizations.of(
+                                              context,
+                                            ).addLesson,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                            timetable,
-                            settings,
-                            updateSettings,
-                            customLessons,
                           ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: 16.0,
+                      right: 16.0,
+                      bottom: 32.0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 28.0),
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 20.0,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        SizedBox(height: 8.0),
+                        Text(
+                          AppLocalizations.of(
+                            context,
+                          ).customizeTimetableDisclaimer,
+                          style: Theme.of(context).textTheme.bodySmall!
+                              .copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
                       ],
                     ),
                   ),
@@ -628,171 +574,6 @@ class _StudentTimetableSettingsState
               ),
             );
           },
-        ),
-      ],
-    );
-  }
-
-  Widget _dayPage(
-    BuildContext context,
-    int currentDay,
-    List<TimetableSubject> hiddenLessons,
-    List<TimetableSubject> customDay,
-    TimeTable timetable,
-    Map<String, dynamic> settings,
-    updateSettings,
-    List<List<TimetableSubject>>? customLessons,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        Text(
-          _dayLong[currentDay],
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 8),
-
-        // --- Eigene Stunden ---
-        _section(
-          context,
-          icon: Icons.add_circle_outline,
-          title: AppLocalizations.of(context).customLessons,
-          subtitle: 'Stunden, die du selbst in den Stundenplan einträgst',
-        ),
-        if (customDay.isEmpty)
-          _hint(
-            context,
-            'An diesem Tag gibt es noch keine eigenen Stunden.',
-          ),
-        for (final lesson in customDay)
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
-              child: Row(
-                children: [
-                  Expanded(child: _lessonTitle(context, lesson)),
-                  IconButton(
-                    tooltip: 'Bearbeiten',
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: () => showCustomLessonDialog(
-                      timetable,
-                      updateSettings,
-                      settings,
-                      customLessons,
-                      currentDay,
-                      lesson: lesson,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Löschen',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () {
-                      final list = customLessons![currentDay];
-                      final at = list.indexOf(lesson);
-                      setState(() {
-                        list.remove(lesson);
-                        updateSettings('custom-lessons', customLessons);
-                      });
-                      ScaffoldMessenger.of(context)
-                        ..clearSnackBars()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text('„${lesson.name}“ gelöscht'),
-                            action: SnackBarAction(
-                              label: 'Rückgängig',
-                              onPressed: () {
-                                setState(() {
-                                  list.insert(
-                                    (at < 0 || at > list.length)
-                                        ? list.length
-                                        : at,
-                                    lesson,
-                                  );
-                                  updateSettings('custom-lessons', customLessons);
-                                });
-                              },
-                            ),
-                          ),
-                        );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        const SizedBox(height: 4),
-        FilledButton.tonalIcon(
-          icon: const Icon(Icons.add),
-          label: Text(AppLocalizations.of(context).addLesson),
-          onPressed: () => showCustomLessonDialog(
-            timetable,
-            updateSettings,
-            settings,
-            customLessons,
-            currentDay,
-          ),
-        ),
-
-        const SizedBox(height: 28),
-
-        // --- Ausgeblendete Stunden ---
-        _section(
-          context,
-          icon: Icons.visibility_off_outlined,
-          title: AppLocalizations.of(context).hiddenLessons,
-          subtitle: 'Stunden, die im Stundenplan nicht mehr erscheinen',
-        ),
-        if (hiddenLessons.isEmpty)
-          _hint(
-            context,
-            'Keine ausgeblendeten Stunden. Du kannst eine Stunde im '
-            'Stundenplan antippen und dort ausblenden.',
-          ),
-        for (final lesson in hiddenLessons)
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-              child: Row(
-                children: [
-                  Expanded(child: _lessonTitle(context, lesson)),
-                  TextButton.icon(
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('Einblenden'),
-                    onPressed: () {
-                      setState(() {
-                        updateSettings(
-                          'hidden-lessons',
-                          settings['hidden-lessons']..remove(lesson.id),
-                        );
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-        const SizedBox(height: 24),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.info_outline_rounded,
-              size: 18,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                AppLocalizations.of(context).customizeTimetableDisclaimer,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
         ),
       ],
     );
