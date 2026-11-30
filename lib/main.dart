@@ -19,6 +19,7 @@ import 'package:lanis/generated/l10n.dart';
 import 'package:lanis/router.dart';
 import 'package:lanis/themes.dart';
 import 'package:lanis/utils/look.dart';
+import 'package:lanis/utils/crash_reporter.dart';
 import 'package:lanis/utils/glitchtip.dart';
 import 'package:lanis/utils/logger.dart';
 import 'package:lanis/utils/mono_text_viewer.dart';
@@ -35,6 +36,11 @@ Future<void> _startApp() async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
     await WearMode.detect();
+
+    // Absturz-Detektor: nach einem Absturz/Fehler Fenster zum Teilen des Logs.
+    if (!WearMode.enabled) {
+      await CrashReporter.instance.init(navigatorKey: rootNavigatorKey);
+    }
 
     if (kReleaseMode) {
       ErrorWidget.builder = (FlutterErrorDetails details) {
@@ -69,6 +75,9 @@ Future<void> _startApp() async {
           child: SentryWidget(child: const App()),
         ),
       ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => CrashReporter.instance.showPendingIfAny(),
     );
   } catch (e, st) {
     logger.e(e, stackTrace: st);

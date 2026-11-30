@@ -90,3 +90,8 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Ausgeblendete Stunden: Karte mit "Einblenden".
 - Bekannter Fehler im alten Code behoben: Dauer wurde beim Vorbelegen falsch (1 statt Zeilenanzahl) gesetzt.
 - Das neue Menü ist ein Experiment: Einstellungen > Experimente > "Neues Menü Stundenplan anpassen" (`new-timetable-settings-ui`, Standard aus). Weiche: `TimetableSettingsEntry` in `student_timetable_settings_new.dart`; klassisches Menü bleibt unverändert in `student_timetable_settings.dart`.
+
+## Stand 2026-11-30: Absturz-Detektor (ungebaut, ungetestet)
+- `lib/utils/crash_reporter.dart` (Start in `main.dart`, nicht auf der Uhr): fängt unbehandelte Flutter-/Dart-Fehler (ohne Netzwerkfehler/Timeouts; ein Fenster pro Fehlerart alle 5 Min) und zeigt ein Fenster "Log teilen" (Teilen als .txt: Fehler, Stacktrace, Gerät, Build, Log-Verlauf).
+- Harte Abstürze: Markierung `session.flag` (running/clean, gesetzt über Lebenszyklus paused/resumed). Steht sie beim Start noch auf "running", kommt das Fenster "Die App ist abgestürzt" mit dem zuletzt gesicherten Log (`session_log.txt`, alle 15 s gespeichert).
+- Nicht erfasst: native Abstürze mit Details (nur Hinweis + Dart-Log), Hintergrunddienst-Isolate.
