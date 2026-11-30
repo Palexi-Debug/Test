@@ -83,3 +83,9 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Einstellungen → Speicher & App → "Experimente" (`subsettings/experiments.dart`, Route `/common/settings/experiments`). Dort liegt der Schalter "Neues Unterricht-Design" (`new-lessons-ui`, Standard aus). Der alte Tile in "Bereiche" ist weg.
 - Kachel-Inhalte bleiben wie vor dem Startseiten-Umbau (nur die Live-Zeile der Vertretungs-Kachel); der Versuch mit Inhalt auf allen Kacheln wurde verworfen.
 - Build-Nummern: Android/Wear = höchster `build-N` + 1 (nächster: build-77), iOS/macOS/Windows/Garmin zählen eigene Tags.
+
+## Stand 2026-11-30 (später): Stundenplan anpassen neu
+- `student_timetable_settings.dart` neu aufgebaut: Wochentage als Reiter mit Zähler (eigene + ausgeblendete), eigene Stunden als Karten (Uhrzeit, Raum, Lehrkraft, Woche) mit Bearbeiten/Löschen (Rückgängig), Knopf "Stunde hinzufügen".
+- Hinzufügen-Fenster: Tag als Chips, Von/Bis nur aus Unterrichtsstunden (ohne Pausen) mit Uhrzeit, Woche als Chips, Zusammenfassung und Fehlermeldung wenn Ende vor Beginn. Speicherformat (`custom-lessons`, `hidden-lessons`) unverändert.
+- Ausgeblendete Stunden: Karte mit "Einblenden".
+- Bekannter Fehler im alten Code behoben: Dauer wurde beim Vorbelegen falsch (1 statt Zeilenanzahl) gesetzt.
