@@ -123,18 +123,34 @@ class SettingsSegmentField<T extends Object> extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<T>(
-              showSelectedIcon: false,
-              segments: [
+          if (options.length > 5)
+            // Viele Optionen (z. B. Spalten 1–7): Chips, damit es auf
+            // schmalen Bildschirmen nicht überläuft.
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
                 for (final e in options.entries)
-                  ButtonSegment<T>(value: e.key, label: Text(e.value)),
+                  ChoiceChip(
+                    label: Text(e.value),
+                    selected: e.key == value,
+                    onSelected: (_) => onChanged(e.key),
+                  ),
               ],
-              selected: {value},
-              onSelectionChanged: (s) => onChanged(s.first),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<T>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final e in options.entries)
+                    ButtonSegment<T>(value: e.key, label: Text(e.value)),
+                ],
+                selected: {value},
+                onSelectionChanged: (s) => onChanged(s.first),
+              ),
             ),
-          ),
         ],
       ),
     );
