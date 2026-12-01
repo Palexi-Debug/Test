@@ -31,6 +31,7 @@ class CrashReporter with WidgetsBindingObserver {
   String? _pending;
   bool _pendingIsCrash = false;
   bool _dialogOpen = false;
+  int _reshown = 0;
   DateTime? _lastShown;
   String? _lastSignature;
   Timer? _timer;
@@ -49,7 +50,9 @@ class CrashReporter with WidgetsBindingObserver {
 
       String previous = '';
       if (await _flag.exists()) previous = (await _flag.readAsString()).trim();
-      if (previous == 'running') {
+      // Nur ein Absturz, wenn dieselbe Version zuletzt lief: ein Update oder
+      // eine neue Installation beendet die App ebenfalls ohne "clean".
+      if (previous == 'running:$_buildId') {
         final oldLog = await _sessionLog.exists()
             ? await _sessionLog.readAsString()
             : '';
@@ -60,7 +63,7 @@ class CrashReporter with WidgetsBindingObserver {
         _pendingIsCrash = true;
         await _reportFile.writeAsString(_pending!);
       }
-      await _flag.writeAsString('running');
+      await _flag.writeAsString('running:$_buildId');
 
       WidgetsBinding.instance.addObserver(this);
       _timer = Timer.periodic(const Duration(seconds: 15), (_) => _persistLog());
@@ -85,7 +88,7 @@ class CrashReporter with WidgetsBindingObserver {
       _persistLog(force: true);
       _flag.writeAsString('clean').catchError((_) => _flag);
     } else if (state == AppLifecycleState.resumed) {
-      _flag.writeAsString('running').catchError((_) => _flag);
+      _flag.writeAsString('running:$_buildId').catchError((_) => _flag);
     }
   }
 
@@ -229,22 +232,43 @@ class CrashReporter with WidgetsBindingObserver {
     _lastShown = DateTime.now();
     final crashed = _pendingIsCrash;
     _pending = null;
+    var handled = false;
     nav
         .push(
           DialogRoute<void>(
             context: overlayContext,
             barrierDismissible: false,
-            builder: (_) => _CrashDialog(report: report, crashed: crashed),
+            builder: (_) => _CrashDialog(
+              report: report,
+              crashed: crashed,
+              onHandled: () => handled = true,
+            ),
           ),
         )
-        .whenComplete(() => _dialogOpen = false);
+        .whenComplete(() {
+          _dialogOpen = false;
+          // Wurde das Fenster von der App selbst weggeräumt (z. B. beim
+          // Start/Anmelden), ohne dass der Nutzer gewählt hat: nochmal zeigen.
+          if (!handled && _reshown < 3) {
+            _reshown++;
+            _pending = report;
+            _pendingIsCrash = crashed;
+            _retries = 0;
+            Timer(const Duration(seconds: 2), _maybeShow);
+          }
+        });
   }
 }
 
 class _CrashDialog extends StatelessWidget {
   final String report;
   final bool crashed;
-  const _CrashDialog({required this.report, required this.crashed});
+  final VoidCallback onHandled;
+  const _CrashDialog({
+    required this.report,
+    required this.crashed,
+    required this.onHandled,
+  });
 
   Future<void> _share(BuildContext context) async {
     try {
@@ -317,13 +341,17 @@ class _CrashDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {
+            onHandled();
+            Navigator.of(context).pop();
+          },
           child: const Text('Schließen'),
         ),
         FilledButton.icon(
           icon: const Icon(Icons.ios_share),
           label: const Text('Log teilen'),
           onPressed: () async {
+            onHandled();
             await _share(context);
             if (context.mounted) Navigator.of(context).pop();
           },

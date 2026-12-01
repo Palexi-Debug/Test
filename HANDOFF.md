@@ -111,3 +111,7 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Mehrspaltig: Unterricht (klassisch + "Mein Unterricht"-Übersicht, Inhalt ab 1400 px begrenzt), Dateispeicher (klassisch + neu), neuer Kalender (Agenda bis 3 Spalten; Monatsansicht ab 820 px zweigeteilt: Raster links, Tagesliste rechts).
 - Manifest: `resizeableActivity="true"` ausdrücklich gesetzt (configChanges waren schon vollständig).
 - Vertretungsplan nutzte schon Masonry (Breite/350), Nachrichten/Einstellungen haben Split-View.
+
+## Stand 2026-12-01: Absturz-Detektor – Fehlalarm nach Update behoben (ungebaut)
+- Problem: Nach einem Update zeigte die App kurz "abgestürzt" (Update beendet die App ohne "clean"-Markierung) und das Fenster verschwand wieder.
+- Fix: `session.flag` enthält jetzt `running:<BUILD_ID>`; nur dieselbe Version gilt als Absturz (altes Format `running` / andere Version = Update, kein Fenster). Wird das Fenster ohne Auswahl des Nutzers entfernt, erscheint es bis zu 3-mal erneut.
