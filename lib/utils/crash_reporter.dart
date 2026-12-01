@@ -121,6 +121,13 @@ class CrashReporter with WidgetsBindingObserver {
   static bool _ignorable(Object error) {
     if (error is SocketException || error is TimeoutException) return true;
     final t = '${error.runtimeType} $error'.toLowerCase();
+    // Hintergrund-Dienst (background_fetch) in einer Flutter-Umgebung ohne
+    // Plugin-Anbindung, z. B. wenn die App aus den letzten Apps gewischt wird:
+    // harmlos, der Dienst wird beim nächsten normalen Start neu eingerichtet.
+    if (t.contains('missingpluginexception') &&
+        (t.contains('transistorsoft') || t.contains('background_fetch'))) {
+      return true;
+    }
     const harmless = [
       'socketexception',
       'timeoutexception',

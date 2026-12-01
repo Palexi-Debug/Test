@@ -120,3 +120,7 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Fehler "Animationen aus → Hochscrollen kaputt": Die Seitenwechsel-Sperre war ohne Animationen nur 300 ms, das gleiche Wischen löste danach sofort den nächsten Wechsel aus. Jetzt: `_goPage` (Sprung per `jumpToPage` ohne Animation, sonst `animateToPage`) und `_lockSwitch` (Sperre bis Finger los + mind. 0,8 s).
 - Einstellungen der Uhr im Look der App: Abschnitts-Titel (Anzeige / Bedienung / Stundenplan), gruppierte Kacheln mit Symbol (`SettingsSectionHeader`, `SettingsSwitchTile`, `settingsGroupRadius` aus `widgets/settings_widgets.dart`), Auswahl als Chips in der Kachel, "Fertig" als FilledButton.tonal; Textgröße wirkt sofort in der Vorschau.
 - Heute-Seite: Zeitraum "08:00–08:45" statt nur Beginn.
+
+## Stand 2026-12-01 (mittags): Fehlermeldung beim Schließen der App im Hintergrund
+- Log vom Nutzer (Build 80): `MissingPluginException ... com.transistorsoft/flutter_background_fetch/events` direkt nach "Setting up background task". Ursache: `BackgroundFetch.configure` hört intern auf einen EventChannel; in einer Flutter-Umgebung ohne angebundenes Plugin (App aus den letzten Apps gewischt / Hintergrundstart) schlägt das asynchron fehl und lief am try/catch vorbei.
+- Fix: `CrashReporter._ignorable` ignoriert MissingPluginException von background_fetch/transistorsoft (kein Fenster mehr). Der Hintergrunddienst wird beim nächsten normalen Start neu eingerichtet.
