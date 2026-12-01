@@ -115,3 +115,8 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 ## Stand 2026-12-01: Absturz-Detektor – Fehlalarm nach Update behoben (ungebaut)
 - Problem: Nach einem Update zeigte die App kurz "abgestürzt" (Update beendet die App ohne "clean"-Markierung) und das Fenster verschwand wieder.
 - Fix: `session.flag` enthält jetzt `running:<BUILD_ID>`; nur dieselbe Version gilt als Absturz (altes Format `running` / andere Version = Update, kein Fenster). Wird das Fenster ohne Auswahl des Nutzers entfernt, erscheint es bis zu 3-mal erneut.
+
+## Stand 2026-12-01: Uhr (Wear OS) überarbeitet (ungebaut bis Testlauf)
+- Fehler "Animationen aus → Hochscrollen kaputt": Die Seitenwechsel-Sperre war ohne Animationen nur 300 ms, das gleiche Wischen löste danach sofort den nächsten Wechsel aus. Jetzt: `_goPage` (Sprung per `jumpToPage` ohne Animation, sonst `animateToPage`) und `_lockSwitch` (Sperre bis Finger los + mind. 0,8 s).
+- Einstellungen der Uhr im Look der App: Abschnitts-Titel (Anzeige / Bedienung / Stundenplan), gruppierte Kacheln mit Symbol (`SettingsSectionHeader`, `SettingsSwitchTile`, `settingsGroupRadius` aus `widgets/settings_widgets.dart`), Auswahl als Chips in der Kachel, "Fertig" als FilledButton.tonal; Textgröße wirkt sofort in der Vorschau.
+- Heute-Seite: Zeitraum "08:00–08:45" statt nur Beginn.

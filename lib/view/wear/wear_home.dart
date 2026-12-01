@@ -14,6 +14,7 @@ import 'package:lanis/view/secret/secret_page.dart';
 import 'package:lanis/view/wear/wear_substitutions_page.dart';
 import 'package:lanis/widgets/book_logo.dart';
 import 'package:lanis/widgets/combined_applet_builder.dart';
+import 'package:lanis/widgets/settings_widgets.dart';
 import 'package:lanis/widgets/week_badge.dart';
 import 'package:lanis/applets/timetable/student/apply_substitutions.dart';
 import 'package:lanis/applets/timetable/student/timetable_week_selection.dart';
@@ -41,9 +42,41 @@ class _WearHomeState extends ConsumerState<WearHome> {
   double _overscrollSum = 0;
   bool _startedAtEdge = false;
   bool _switching = false;
+  bool _dragging = false;
+  bool _guardDone = true;
   double _font = 1.0; // Textgröße der Uhr (Einstellung)
 
   static const _count = 4;
+
+  /// Seite wechseln. Ohne Animationen wird direkt gesprungen (kein
+  /// Animationslauf mit Dauer 0, der das Blättern durcheinanderbringen kann).
+  void _goPage(bool back) {
+    if (!_pages.hasClients) return;
+    final cur = (_pages.page ?? _page.toDouble()).round();
+    final target = (back ? cur - 1 : cur + 1).clamp(0, _count - 1).toInt();
+    if (target == cur) return;
+    if (_animOn) {
+      _pages.animateToPage(
+        target,
+        duration: _ad(450),
+        curve: Curves.easeInOutCubic,
+      );
+    } else {
+      _pages.jumpToPage(target);
+    }
+  }
+
+  /// Nach einem Seitenwechsel sperren, bis der Finger losgelassen wurde
+  /// (und mindestens 0,8 s vergangen sind): sonst springt dasselbe Wischen
+  /// gleich noch eine Seite weiter, vor allem ohne Animationen.
+  void _lockSwitch() {
+    _switching = true;
+    _guardDone = false;
+    Future.delayed(const Duration(milliseconds: 800), () {
+      _guardDone = true;
+      if (!_dragging) _switching = false;
+    });
+  }
 
   final WatchConnectivity _watch = WatchConnectivity();
   final List<StreamSubscription> _subs = [];
@@ -141,14 +174,18 @@ class _WearHomeState extends ConsumerState<WearHome> {
                 // Erst nach längerem Wischen am Listenende die Seite wechseln
                 // (entspannteres Scrollen statt sofortigem Umschalten).
                 if (n is ScrollStartNotification) {
+                  _dragging = true;
+                  if (_guardDone) _switching = false;
                   _overscrollSum = 0;
                   _startedAtEdge =
                       n.metrics.pixels <= n.metrics.minScrollExtent + 1 ||
                       n.metrics.pixels >= n.metrics.maxScrollExtent - 1;
                 }
                 if (n is ScrollEndNotification) {
+                  _dragging = false;
                   _overscrollSum = 0;
                   _startedAtEdge = false;
+                  if (_guardDone) _switching = false;
                 }
                 // Nur wenn der Finger schon am Rand angesetzt hat (kein
                 // versehentliches Weiterblättern durch Schwung).
@@ -159,20 +196,8 @@ class _WearHomeState extends ConsumerState<WearHome> {
                   if (_overscrollSum.abs() > 50) {
                     final back = _overscrollSum < 0;
                     _overscrollSum = 0;
-                    _switching = true;
-                    final d = _ad(450);
-                    if (back) {
-                      _pages.previousPage(
-                        duration: d,
-                        curve: Curves.easeInOutCubic,
-                      );
-                    } else {
-                      _pages.nextPage(duration: d, curve: Curves.easeInOutCubic);
-                    }
-                    Future.delayed(
-                      Duration(milliseconds: _animOn ? 800 : 300),
-                      () => _switching = false,
-                    );
+                    _lockSwitch();
+                    _goPage(back);
                   }
                 }
                 return false;
@@ -580,7 +605,7 @@ class _WearTimetablePageState extends ConsumerState<_WearTimetablePage>
                         ),
                       ),
                       Text(
-                        '${_hm(_min(l.startTime))}'
+                        '${_hm(_min(l.startTime))}–${_hm(_min(l.endTime))}'
                         '${(l.raum ?? '').isNotEmpty ? ' · ${l.raum}' : ''}',
                         style: const TextStyle(
                           fontSize: 12,
@@ -767,7 +792,8 @@ class _WearScrollPhysics extends ClampingScrollPhysics {
 }
 
 
-/// Einstellungen der Uhr (rund, scrollbar).
+/// Einstellungen der Uhr: gleiche Bausteine und Optik wie die Einstellungen
+/// der App (Abschnitts-Titel, gruppierte Kacheln), nur kompakt für die Uhr.
 class _WearSettingsPage extends ConsumerStatefulWidget {
   const _WearSettingsPage();
 
@@ -784,102 +810,208 @@ class _WearSettingsPageState extends ConsumerState<_WearSettingsPage> {
     setState(() {});
   }
 
-  Widget _choice(String title, String key, String def, List<(String, String)> opts) {
+  /// Auswahl-Kachel: Symbol + Titel, darunter die Möglichkeiten als Chips.
+  Widget _choice(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String key,
+    required String def,
+    required List<(String, String)> opts,
+    required BorderRadius radius,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
     final cur = _get(key, def);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        children: [
-          Text(title, style: const TextStyle(fontSize: 13, color: Colors.white70)),
-          const SizedBox(height: 4),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 4,
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        borderRadius: radius,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final o in opts)
-                ChoiceChip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text(o.$1, style: const TextStyle(fontSize: 11)),
-                  selected: cur == o.$2,
-                  onSelected: (_) => _set(key, o.$2),
-                ),
+              Row(
+                children: [
+                  Icon(icon, size: 18, color: scheme.onSurface),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 0,
+                children: [
+                  for (final o in opts)
+                    ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      showCheckmark: false,
+                      label: Text(o.$1, style: const TextStyle(fontSize: 12)),
+                      selected: cur == o.$2,
+                      onSelected: (_) => _set(key, o.$2),
+                    ),
+                ],
+              ),
             ],
           ),
-        ],
+        ),
       ),
+    );
+  }
+
+  Widget _switch(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String key,
+    required BorderRadius radius,
+    String def = '1',
+  }) {
+    return SettingsSwitchTile(
+      icon: icon,
+      title: title,
+      value: _get(key, def) != '0',
+      onChanged: (v) => _set(key, v ? '1' : '0'),
+      borderRadius: radius,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final subsOn = _get('wear-subs-in-plan', '1') != '0';
-    return Theme(
-      data: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: Colors.black,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.indigo,
+    final scheme = ColorScheme.fromSeed(
+      seedColor: Colors.indigo,
+      brightness: Brightness.dark,
+    );
+    final font = double.tryParse(_get('wear-font', '1.0')) ?? 1.0;
+    final animOn = _get('wear-anim', '1') != '0';
+    // Anzeige-Gruppe: 2 oder 3 Kacheln (Tempo nur bei aktiven Animationen).
+    final displayCount = animOn ? 3 : 2;
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(font)),
+      child: Theme(
+        data: ThemeData(
+          useMaterial3: true,
           brightness: Brightness.dark,
+          scaffoldBackgroundColor: Colors.black,
+          colorScheme: scheme,
+          visualDensity: VisualDensity.compact,
         ),
-      ),
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(28, 40, 28, 48),
-          children: [
-            const Center(
-              child: Text(
-                'Einstellungen',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+        child: Builder(
+          builder: (context) => Scaffold(
+            backgroundColor: Colors.black,
+            body: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 36, 24, 40),
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.settings_rounded, size: 18, color: scheme.primary),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Einstellungen',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SettingsSectionHeader(
+                  'Anzeige',
+                  padding: EdgeInsets.fromLTRB(4, 14, 4, 6),
+                ),
+                _choice(
+                  context,
+                  icon: Icons.text_fields_rounded,
+                  title: 'Textgröße',
+                  key: 'wear-font',
+                  def: '1.0',
+                  opts: const [
+                    ('Klein', '0.85'),
+                    ('Normal', '1.0'),
+                    ('Groß', '1.15'),
+                  ],
+                  radius: settingsGroupRadius(0, displayCount),
+                ),
+                _switch(
+                  context,
+                  icon: Icons.animation_rounded,
+                  title: 'Animationen',
+                  key: 'wear-anim',
+                  radius: settingsGroupRadius(1, displayCount),
+                ),
+                if (animOn)
+                  _choice(
+                    context,
+                    icon: Icons.speed_rounded,
+                    title: 'Animations-Tempo',
+                    key: 'wear-anim-speed',
+                    def: '1.0',
+                    opts: const [
+                      ('Langsam', '0.6'),
+                      ('Normal', '1.0'),
+                      ('Schnell', '1.6'),
+                    ],
+                    radius: settingsGroupRadius(2, displayCount),
+                  ),
+                const SettingsSectionHeader(
+                  'Bedienung',
+                  padding: EdgeInsets.fromLTRB(4, 16, 4, 6),
+                ),
+                _choice(
+                  context,
+                  icon: Icons.swipe_vertical_rounded,
+                  title: 'Scroll-Tempo',
+                  key: 'wear-scroll',
+                  def: '1.6',
+                  opts: const [
+                    ('Ruhig', '1.2'),
+                    ('Normal', '1.6'),
+                    ('Flink', '2.2'),
+                  ],
+                  radius: settingsGroupRadius(0, 2),
+                ),
+                _choice(
+                  context,
+                  icon: Icons.home_rounded,
+                  title: 'Startseite',
+                  key: 'wear-start-page',
+                  def: '0',
+                  opts: const [
+                    ('Jetzt', '0'),
+                    ('Heute', '1'),
+                    ('Vertretung', '2'),
+                  ],
+                  radius: settingsGroupRadius(1, 2),
+                ),
+                const SettingsSectionHeader(
+                  'Stundenplan',
+                  padding: EdgeInsets.fromLTRB(4, 16, 4, 6),
+                ),
+                _switch(
+                  context,
+                  icon: Icons.swap_horiz_rounded,
+                  title: 'Vertretungen im Plan',
+                  key: 'wear-subs-in-plan',
+                  radius: settingsGroupRadius(0, 1),
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: FilledButton.tonal(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Fertig'),
+                  ),
+                ),
+              ],
             ),
-            _choice('Textgröße', 'wear-font', '1.0', const [
-              ('Klein', '0.85'),
-              ('Normal', '1.0'),
-              ('Groß', '1.15'),
-            ]),
-            _choice('Scroll-Tempo', 'wear-scroll', '1.6', const [
-              ('Ruhig', '1.2'),
-              ('Normal', '1.6'),
-              ('Flink', '2.2'),
-            ]),
-            SwitchListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Animationen', style: TextStyle(fontSize: 13)),
-              value: _get('wear-anim', '1') != '0',
-              onChanged: (v) => _set('wear-anim', v ? '1' : '0'),
-            ),
-            if (_get('wear-anim', '1') != '0')
-              _choice('Animations-Tempo', 'wear-anim-speed', '1.0', const [
-                ('Langsam', '0.6'),
-                ('Normal', '1.0'),
-                ('Schnell', '1.6'),
-              ]),
-            _choice('Startseite', 'wear-start-page', '0', const [
-              ('Jetzt', '0'),
-              ('Heute', '1'),
-              ('Vertretung', '2'),
-            ]),
-            SwitchListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Vertretungen im Plan',
-                style: TextStyle(fontSize: 13),
-              ),
-              value: subsOn,
-              onChanged: (v) => _set('wear-subs-in-plan', v ? '1' : '0'),
-            ),
-            const SizedBox(height: 4),
-            Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Fertig'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
