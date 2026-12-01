@@ -14,7 +14,8 @@ const String _buildId = String.fromEnvironment(
   defaultValue: 'dev',
 );
 
-/// Erkennt Abstürze und Fehler und zeigt danach ein Fenster zum Teilen des Logs.
+/// Erkennt Abstürze und Fehler und zeigt danach ein Fenster zum Teilen des Logs
+/// (ab Build 81 ohne Fehlalarm nach Updates und ohne Hintergrund-Plugin-Meldung).
 ///
 /// - Unbehandelte Dart-/Flutter-Fehler werden sofort gemeldet (Netzwerkfehler
 ///   und Zeitüberschreitungen werden ignoriert, es ist nur ein Fenster pro
