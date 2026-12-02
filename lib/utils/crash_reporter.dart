@@ -16,7 +16,7 @@ const String _buildId = String.fromEnvironment(
 );
 
 /// Erkennt Abstürze und Fehler und zeigt danach ein Fenster zum Teilen des Logs
-/// (ab Build 81 ohne Fehlalarm nach Updates und ohne Hintergrund-Plugin-Meldung).
+/// (ab Build 81 ohne Fehlalarm nach Updates; ab Build 82 mit Absturzgrund von Android).
 ///
 /// - Unbehandelte Dart-/Flutter-Fehler werden sofort gemeldet (Netzwerkfehler
 ///   und Zeitüberschreitungen werden ignoriert, es ist nur ein Fenster pro
