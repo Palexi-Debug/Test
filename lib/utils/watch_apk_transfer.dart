@@ -34,6 +34,17 @@ Future<void> keepScreenOn(bool on) async {
   } catch (_) {}
 }
 
+/// Ist die App mit diesem Paketnamen installiert? (null = unbekannt)
+Future<bool?> isAppInstalled(String package) async {
+  try {
+    return await _screenChannel.invokeMethod<bool>('isInstalled', {
+      'package': package,
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
 // ===========================================================================
 // Handy (Sender)
 // ===========================================================================

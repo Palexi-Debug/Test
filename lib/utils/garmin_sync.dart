@@ -9,6 +9,7 @@ import 'package:lanis/applets/timetable/student/apply_substitutions.dart';
 import 'package:lanis/applets/timetable/student/timetable_week_selection.dart';
 import 'package:lanis/core/school_schedule.dart';
 import 'package:lanis/utils/crash_guard.dart';
+import 'package:lanis/utils/watch_apk_transfer.dart' show isAppInstalled;
 import 'package:lanis/utils/logger.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -81,6 +82,16 @@ int _min(SphTimeOfDay t) => t.hour * 60 + t.minute;
 /// ([ask] = false) wird nur geprüft, nicht gefragt.
 Future<String?> _ensureBluetooth({bool ask = true}) async {
   if (!Platform.isAndroid) return null;
+  // Das Connect-IQ-SDK spricht nur mit der App "Garmin Connect". Die Apps
+  // "Connect IQ" / "Connect IQ Store" allein reichen nicht; ohne Garmin
+  // Connect schlägt die Verbindung im Plugin fehl. Deshalb vorher prüfen.
+  final gc = await isAppInstalled('com.garmin.android.apps.connectmobile');
+  if (gc == false) {
+    return 'Die App "Garmin Connect" ist nicht installiert. Die Apps '
+        '"Connect IQ" und "Connect IQ Store" reichen dafür nicht: Bitte '
+        '"Garmin Connect" installieren, die Uhr dort koppeln und erneut '
+        'senden.';
+  }
   try {
     var status = await Permission.bluetoothConnect.status;
     if (!status.isGranted && ask) {

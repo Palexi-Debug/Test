@@ -45,6 +45,16 @@ class MainActivity: FlutterFragmentActivity() {
                     }
                     result.success(true)
                 }
+                "isInstalled" -> {
+                    val pkg = call.argument<String>("package") ?: ""
+                    val found = try {
+                        packageManager.getPackageInfo(pkg, 0)
+                        true
+                    } catch (e: Exception) {
+                        false
+                    }
+                    result.success(found)
+                }
                 else -> result.notImplemented()
             }
         }
