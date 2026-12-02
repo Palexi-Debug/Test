@@ -45,6 +45,44 @@ class MainActivity: FlutterFragmentActivity() {
                     }
                     result.success(true)
                 }
+                "exitInfo" -> {
+                    // Warum wurde der Prozess zuletzt beendet? (Android 11+)
+                    val out = ArrayList<Map<String, Any?>>()
+                    try {
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            val am = getSystemService(android.content.Context.ACTIVITY_SERVICE)
+                                as android.app.ActivityManager
+                            val list = am.getHistoricalProcessExitReasons(packageName, 0, 3)
+                            for (i in list) {
+                                var trace = ""
+                                // Nur bei "keine Reaktion" ist die Spur lesbarer Text.
+                                if (i.reason == android.app.ApplicationExitInfo.REASON_ANR) {
+                                    try {
+                                        val st = i.traceInputStream
+                                        if (st != null) {
+                                            trace = st.bufferedReader().use { r ->
+                                                r.readLines().take(60).joinToString("\n")
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                    }
+                                }
+                                out.add(
+                                    mapOf(
+                                        "reason" to i.reason,
+                                        "status" to i.status,
+                                        "description" to (i.description ?: ""),
+                                        "time" to i.timestamp,
+                                        "importance" to i.importance,
+                                        "trace" to trace,
+                                    )
+                                )
+                            }
+                        }
+                    } catch (e: Exception) {
+                    }
+                    result.success(out)
+                }
                 "isInstalled" -> {
                     val pkg = call.argument<String>("package") ?: ""
                     val found = try {

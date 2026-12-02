@@ -5,6 +5,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lanis/utils/logger.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -39,6 +40,55 @@ class CrashReporter with WidgetsBindingObserver {
   int _lastLogLength = -1;
   int _retries = 0;
 
+  static const _channel = MethodChannel('de.palexi.schulportal/screen');
+
+  static const _reasons = {
+    1: 'selbst beendet',
+    2: 'vom System per Signal beendet',
+    3: 'zu wenig Arbeitsspeicher',
+    4: 'Absturz (Java/Kotlin)',
+    5: 'Absturz (nativ)',
+    6: 'App reagierte nicht (ANR)',
+    7: 'Startfehler',
+    8: 'Berechtigung geändert',
+    9: 'zu hoher Ressourcenverbrauch',
+    10: 'vom Nutzer beendet',
+    11: 'vom Nutzer gestoppt',
+    12: 'abhängiger Prozess beendet',
+    13: 'anderer Grund',
+    14: 'eingefroren',
+    15: 'Paketstatus geändert',
+    16: 'App aktualisiert',
+  };
+
+  /// Letzte Prozess-Enden laut Android (Grund, Signal, Beschreibung).
+  Future<String> _exitInfoText() async {
+    try {
+      final list = await _channel.invokeMethod<List<Object?>>('exitInfo');
+      if (list == null || list.isEmpty) return '';
+      final b = StringBuffer();
+      for (final raw in list) {
+        final m = Map<String, Object?>.from(raw as Map);
+        final reason = (m['reason'] as num?)?.toInt() ?? 0;
+        final t = DateTime.fromMillisecondsSinceEpoch(
+          (m['time'] as num?)?.toInt() ?? 0,
+        ).toIso8601String();
+        final desc = '${m['description']}';
+        final name = _reasons[reason] ?? 'Grund $reason';
+        b.writeln(
+          '$t: $name (Signal/Status ${m['status']}, '
+          'Wichtigkeit ${m['importance']})'
+          '${desc.isEmpty ? '' : ' – $desc'}',
+        );
+        final tr = '${m['trace'] ?? ''}';
+        if (tr.isNotEmpty) b.writeln(tr);
+      }
+      return b.toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
   File get _flag => File('${_dir!.path}/session.flag');
   File get _sessionLog => File('${_dir!.path}/session_log.txt');
   File get _reportFile => File('${_dir!.path}/crash_report.txt');
@@ -49,6 +99,10 @@ class CrashReporter with WidgetsBindingObserver {
     try {
       _dir = await getApplicationSupportDirectory();
 
+      final exitText = await _exitInfoText();
+      if (exitText.isNotEmpty) {
+        logger.i('Letzte Prozess-Enden:\n$exitText');
+      }
       String previous = '';
       if (await _flag.exists()) previous = (await _flag.readAsString()).trim();
       // Nur ein Absturz, wenn dieselbe Version zuletzt lief: ein Update oder
@@ -60,6 +114,7 @@ class CrashReporter with WidgetsBindingObserver {
         _pending = await _compose(
           'Die App wurde unerwartet beendet (Absturz).',
           previousLog: oldLog,
+          exitInfo: exitText,
         );
         _pendingIsCrash = true;
         await _reportFile.writeAsString(_pending!);
@@ -189,6 +244,7 @@ class CrashReporter with WidgetsBindingObserver {
     Object? error,
     StackTrace? stack,
     String? previousLog,
+    String exitInfo = '',
   }) async {
     final b = StringBuffer()
       ..writeln('Schulportal – Fehlerbericht')
@@ -213,6 +269,12 @@ class CrashReporter with WidgetsBindingObserver {
       if (stack != null) {
         b.writeln(stack.toString().split('\n').take(60).join('\n'));
       }
+    }
+    if (exitInfo.isNotEmpty) {
+      b
+        ..writeln()
+        ..writeln('--- Warum Android die App zuletzt beendet hat ---')
+        ..writeln(exitInfo);
     }
     b
       ..writeln()
