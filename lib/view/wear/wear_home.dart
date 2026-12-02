@@ -14,6 +14,7 @@ import 'package:lanis/view/secret/secret_page.dart';
 import 'package:lanis/view/wear/wear_substitutions_page.dart';
 import 'package:lanis/widgets/book_logo.dart';
 import 'package:lanis/widgets/combined_applet_builder.dart';
+import 'package:lanis/utils/watch_apk_transfer.dart';
 import 'package:lanis/widgets/settings_widgets.dart';
 import 'package:lanis/widgets/week_badge.dart';
 import 'package:lanis/applets/timetable/student/apply_substitutions.dart';
@@ -82,7 +83,26 @@ class _WearHomeState extends ConsumerState<WearHome> {
   final List<StreamSubscription> _subs = [];
   int _ttRev = 0;
 
+  bool _apkJumped = false;
+
+  /// Uhr-Update vom Handy: beim Empfangsstart zur Update-Seite springen.
+  void _onApk() {
+    final phase = WatchApkReceiver.instance.state.value.phase;
+    if (phase == ApkPhase.receiving) {
+      if (!_apkJumped && mounted && _pages.hasClients) {
+        _apkJumped = true;
+        _pages.jumpToPage(_count - 1);
+      }
+    } else {
+      _apkJumped = false;
+    }
+  }
+
   void _onPhoneData(Map<String, dynamic> m) {
+    if (m['kind'] == watchApkKind) {
+      WatchApkReceiver.instance.handle(m, _watch);
+      return;
+    }
     final ok = applyTimetableFromPhone(
       m,
       ref.read(accountSpecificSettingsProvider),
@@ -111,6 +131,7 @@ class _WearHomeState extends ConsumerState<WearHome> {
   @override
   void initState() {
     super.initState();
+    WatchApkReceiver.instance.state.addListener(_onApk);
     _subs.add(_watch.messageStream.listen(_onPhoneData));
     _subs.add(_watch.contextStream.listen(_onPhoneData));
     _watch.receivedApplicationContexts.then((list) {
@@ -131,6 +152,7 @@ class _WearHomeState extends ConsumerState<WearHome> {
 
   @override
   void dispose() {
+    WatchApkReceiver.instance.state.removeListener(_onApk);
     for (final s in _subs) {
       s.cancel();
     }
@@ -727,6 +749,61 @@ class _WearUpdatePageState extends ConsumerState<_WearUpdatePage> {
                 padding: const EdgeInsets.only(top: 6),
                 child: LinearProgressIndicator(value: _progress),
               ),
+            ValueListenableBuilder<ApkState>(
+              valueListenable: WatchApkReceiver.instance.state,
+              builder: (context, st, _) {
+                switch (st.phase) {
+                  case ApkPhase.idle:
+                    return const SizedBox.shrink();
+                  case ApkPhase.receiving:
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        children: [
+                          Text(
+                            'Vom Handy: Build ${st.build} · '
+                            '${(st.progress * 100).round()} %',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.lightBlueAccent,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          LinearProgressIndicator(value: st.progress),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Bildschirm anlassen',
+                            style: TextStyle(fontSize: 10, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    );
+                  case ApkPhase.ready:
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: FilledButton(
+                        onPressed: WatchApkReceiver.instance.install,
+                        child: FittedBox(
+                          child: Text('Build ${st.build} vom Handy installieren'),
+                        ),
+                      ),
+                    );
+                  case ApkPhase.error:
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        st.message,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.redAccent,
+                        ),
+                      ),
+                    );
+                }
+              },
+            ),
             const SizedBox(height: 8),
             if (_info != null)
               FilledButton(
@@ -867,6 +944,8 @@ class _WearSettingsPageState extends ConsumerState<_WearSettingsPage> {
     );
   }
 
+  /// Ein/Aus als zwei Chips unter dem Titel: auf der kleinen runden Uhr ist
+  /// neben einem Schalter zu wenig Platz für den Text.
   Widget _switch(
     BuildContext context, {
     required IconData icon,
@@ -875,12 +954,14 @@ class _WearSettingsPageState extends ConsumerState<_WearSettingsPage> {
     required BorderRadius radius,
     String def = '1',
   }) {
-    return SettingsSwitchTile(
+    return _choice(
+      context,
       icon: icon,
       title: title,
-      value: _get(key, def) != '0',
-      onChanged: (v) => _set(key, v ? '1' : '0'),
-      borderRadius: radius,
+      key: key,
+      def: def,
+      opts: const [('An', '1'), ('Aus', '0')],
+      radius: radius,
     );
   }
 

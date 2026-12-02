@@ -45,7 +45,15 @@ String? _desktopChannel() {
 
 /// Fragt das neueste Release ab. Funktioniert nur, wenn das Repo öffentlich
 /// ist (oder die Releases sonst ohne Anmeldung erreichbar sind).
-Future<UpdateCheck> checkForUpdate({bool wear = false}) async {
+///
+/// [abi] (nur Uhr): "arm64" oder "arm32" – die Datei für diese Uhr wählen
+/// statt für das eigene Gerät. [ignoreInstalled]: das neueste Release immer
+/// als "neuer" liefern (Handy lädt die Uhr-APK, die Uhr meldet ihren Stand).
+Future<UpdateCheck> checkForUpdate({
+  bool wear = false,
+  String? abi,
+  bool ignoreInstalled = false,
+}) async {
   if (kIsPlayStore) return const UpdateCheck(UpdateCheckResult.upToDate);
   try {
     // Immer die Liste abfragen und strikt nach dem Tag-Präfix der eigenen
@@ -99,8 +107,8 @@ Future<UpdateCheck> checkForUpdate({bool wear = false}) async {
     String? apk;
     int apkSize = 0;
     // Uhr: passende 64-Bit- oder 32-Bit-Datei für dieses Gerät wählen.
-    var want = '';
-    if (wear) {
+    var want = abi ?? '';
+    if (wear && abi == null) {
       try {
         final abis = (await DeviceInfoPlugin().androidInfo).supportedAbis;
         want = abis.contains('arm64-v8a') ? 'arm64' : 'arm32';
@@ -125,7 +133,7 @@ Future<UpdateCheck> checkForUpdate({bool wear = false}) async {
       return const UpdateCheck(UpdateCheckResult.failed);
     }
     final mine = int.tryParse(currentBuildId) ?? 0;
-    if (build > mine) {
+    if (build > mine || ignoreInstalled) {
       return UpdateCheck(
         UpdateCheckResult.newer,
         UpdateInfo(

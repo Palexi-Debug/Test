@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liblanis/liblanis.dart';
 import 'package:lanis/utils/garmin_sync.dart';
+import 'package:lanis/utils/watch_apk_transfer.dart';
 import 'package:lanis/utils/watch_sync.dart';
 
 /// Alle Uhren-Sync-Funktionen an einem Ort, mit Erklärungen und
@@ -16,6 +17,8 @@ class SyncSettingsPage extends ConsumerStatefulWidget {
 class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage> {
   String? _busy;
   final Map<String, String> _result = {};
+  String? _apkStatus;
+  double? _apkProgress;
 
   Future<void> _run(String key, Future<String?> Function() job) async {
     if (_busy != null) return;
@@ -209,6 +212,47 @@ class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage> {
                 return 'Gesendet (die Uhr übernimmt es beim nächsten Öffnen).';
               },
             ),
+            _note(
+              'Uhr-Update über das Handy: Das Handy lädt die neueste '
+              'Uhr-Version und sendet sie per Bluetooth an die Uhr (ca. '
+              '22 MB, das dauert einige Minuten). Öffne dazu auf der Uhr die '
+              'Schulportal-App und lass den Bildschirm an. Auf der Uhr '
+              'erscheint danach die Installation zum Bestätigen.',
+            ),
+            _action(
+              key: 'wear-apk',
+              label: 'Uhr-Update vom Handy senden',
+              icon: Icons.system_update_alt_rounded,
+              job: () async {
+                _apkStatus = null;
+                _apkProgress = null;
+                final r = await sendWearUpdateToWatch((text, p) {
+                  if (!mounted) return;
+                  setState(() {
+                    _apkStatus = text;
+                    _apkProgress = p;
+                  });
+                });
+                _apkStatus = null;
+                _apkProgress = null;
+                return r;
+              },
+            ),
+            if (_busy == 'wear-apk' && _apkStatus != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _apkStatus!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(value: _apkProgress),
+                  ],
+                ),
+              ),
             _backup([
               'Bluetooth am Handy und an der Uhr einschalten, die Uhr muss in '
                   'der Wear-OS-App verbunden sein.',

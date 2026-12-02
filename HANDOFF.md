@@ -124,3 +124,10 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 ## Stand 2026-12-01 (mittags): Fehlermeldung beim Schließen der App im Hintergrund
 - Log vom Nutzer (Build 80): `MissingPluginException ... com.transistorsoft/flutter_background_fetch/events` direkt nach "Setting up background task". Ursache: `BackgroundFetch.configure` hört intern auf einen EventChannel; in einer Flutter-Umgebung ohne angebundenes Plugin (App aus den letzten Apps gewischt / Hintergrundstart) schlägt das asynchron fehl und lief am try/catch vorbei.
 - Fix: `CrashReporter._ignorable` ignoriert MissingPluginException von background_fetch/transistorsoft (kein Fenster mehr). Der Hintergrunddienst wird beim nächsten normalen Start neu eingerichtet.
+
+## Stand 2026-12-02: Uhr – Einstellungen-Fix und Uhr-Update über das Handy (ungebaut bis Testlauf)
+- Uhr-Einstellungen: Ein/Aus-Kacheln waren zu schmal (Text brach pro Buchstabe um). Jetzt wie die Auswahl-Kacheln: Titel oben, darunter Chips "An"/"Aus".
+- Uhr-Update vom Handy (`lib/utils/watch_apk_transfer.dart`): Handy (Einstellungen > Sync mit Uhren > Wear OS > "Uhr-Update vom Handy senden") fragt die Uhr per Nachricht nach Prozessor (arm64/arm32) und Build, lädt die passende Uhr-APK aus dem neuesten GitHub-Release, sendet sie in 40-KB-Stücken (Base64 in `sendMessage`, jedes Stück wird einzeln bestätigt, verlorene werden neu gesendet, Uhr meldet das nächste fehlende Stück) und schickt zum Schluss SHA-256. Uhr (`WatchApkReceiver`, angeschlossen in `WearHome._onPhoneData`) setzt die Datei zusammen, prüft Größe und Prüfsumme und öffnet den Installer (Knopf "Build N vom Handy installieren" als Ausweichmöglichkeit). Die Uhr springt beim Empfangsstart zur Update-Seite.
+- Bildschirm bleibt während der Übertragung an (MethodChannel `de.palexi.schulportal/screen`, `FLAG_KEEP_SCREEN_ON` in MainActivity.kt).
+- `checkForUpdate` hat neue Parameter `abi` und `ignoreInstalled`.
+- Offen/ungeprüft: Durchsatz und Nachrichtenlimit der Wear-Verbindung (Stückgröße `_chunkSize` ggf. anpassen); Uhr muss die App geöffnet haben.
