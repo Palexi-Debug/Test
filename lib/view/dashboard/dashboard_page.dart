@@ -6,7 +6,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lanis/utils/watch_sync.dart';
+import 'package:lanis/utils/crash_guard.dart';
 import 'package:lanis/utils/garmin_sync.dart';
+import 'package:lanis/utils/watch_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -100,11 +102,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       if (mounted) showTutorialIfFirstTime(context);
     });
     // Garmin-Uhr automatisch aktuell halten (nur wenn schon einmal gesendet)
-    Future.delayed(const Duration(seconds: 8), () {
-      if (mounted) {
-        autoSyncGarmin(ref);
-        syncCacheToWatch(ref);
+    Future.delayed(const Duration(seconds: 8), () async {
+      if (!mounted) return;
+      final tripped = await crashGuardTripped(['garmin', 'wear']);
+      if (!mounted) return;
+      final shared = ref.read(sharedOverAccountSettingsProvider);
+      if (tripped.contains('garmin')) {
+        shared.setString('garmin-enabled', '0');
+        shared.setString('garmin-crashed', '1');
       }
+      if (tripped.contains('wear')) {
+        shared.setString('wear-sync-off', '1');
+      }
+      wearSyncOff = shared.getString('wear-sync-off') == '1';
+      autoSyncGarmin(ref);
+      syncCacheToWatch(ref);
     });
     _garminTimer = Timer.periodic(const Duration(minutes: 10), (_) {
       if (mounted) {

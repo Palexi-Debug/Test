@@ -131,3 +131,9 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Bildschirm bleibt während der Übertragung an (MethodChannel `de.palexi.schulportal/screen`, `FLAG_KEEP_SCREEN_ON` in MainActivity.kt).
 - `checkForUpdate` hat neue Parameter `abi` und `ignoreInstalled`.
 - Offen/ungeprüft: Durchsatz und Nachrichtenlimit der Wear-Verbindung (Stückgröße `_chunkSize` ggf. anpassen); Uhr muss die App geöffnet haben.
+
+## Stand 2026-12-02 (nachmittags): Absturz-Schutz für Garmin-/Uhr-Sync (ungebaut bis Testlauf)
+- Log eines Freundes (Build 81, Galaxy A37, Android 17): "Die App wurde unerwartet beendet", Log endet 2 s nach der Anmeldung, kein Dart-Fehler; Zeitpunkt passt zum 8-s-Autosync im Dashboard (`autoSyncGarmin` + `syncCacheToWatch`) → vermutlich nativer Absturz in einem Plugin (Garmin Connect IQ oder watch_connectivity), nicht belegt.
+- Neu `lib/utils/crash_guard.dart`: `crashGuard(name, job)` schreibt vor riskanten nativen Aufrufen eine Markierung (`guard_<name>.flag`) und sichert den Log sofort (`CrashReporter.flushLog`); `crashGuardTripped` (einmal pro Start, im Dashboard nach 8 s) findet Markierungen vom letzten Absturz. Bei 'garmin': `garmin-enabled`=0 und `garmin-crashed`=1; bei 'wear': `wear-sync-off`=1 und `wearSyncOff` (watch_sync.dart) ignoriert automatische Sync-Aufrufe (`force: true` bei manuellem Senden).
+- Sync-Seite zeigt eine Karte "Automatisches Senden wurde ausgeschaltet" mit "Wieder einschalten".
+- Garmin-Aufträge laufen alle über `_serialized` (jetzt mit Schutz), Wear über `syncTimetableToWatch`.

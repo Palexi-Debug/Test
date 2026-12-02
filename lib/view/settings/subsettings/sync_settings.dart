@@ -168,6 +168,10 @@ class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage> {
   Widget build(BuildContext context) {
     final shared = ref.watch(sharedOverAccountSettingsProvider);
     final garminAuto = shared.getString('garmin-enabled') == '1';
+    final crashedParts = [
+      if (shared.getString('garmin-crashed') == '1') 'die Garmin-Uhr',
+      if (shared.getString('wear-sync-off') == '1') 'die Wear-OS-Uhr',
+    ].join(' und ');
     return Scaffold(
       appBar: AppBar(title: const Text('Sync mit Uhren')),
       body: ListView(
@@ -182,6 +186,45 @@ class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
+          if (shared.getString('garmin-crashed') == '1' ||
+              shared.getString('wear-sync-off') == '1')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Card(
+                margin: EdgeInsets.zero,
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Automatisches Senden wurde ausgeschaltet',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Die App ist zuletzt beim Senden an $crashedParts '
+                        'abgestürzt. Damit das nicht wieder '
+                        'passiert, sendet sie nicht mehr von selbst. Teile bitte '
+                        'den Fehlerlog mit dem Entwickler. Du kannst es später '
+                        'wieder einschalten.',
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton.tonal(
+                        onPressed: () {
+                          shared.setString('garmin-crashed', '0');
+                          shared.setString('wear-sync-off', '0');
+                          wearSyncOff = false;
+                          setState(() {});
+                        },
+                        child: const Text('Wieder einschalten'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           _section('Wear OS (Samsung, Pixel, …)', Icons.watch_rounded, [
             _note(
               'Überträgt dein Konto an die Uhr, damit sie sich selbst '
@@ -208,7 +251,7 @@ class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage> {
               job: () async {
                 final st = ref.read(accountSpecificSettingsProvider);
                 if (st == null) return 'Kein Konto angemeldet.';
-                await syncTimetableToWatch(st);
+                await syncTimetableToWatch(st, force: true);
                 return 'Gesendet (die Uhr übernimmt es beim nächsten Öffnen).';
               },
             ),

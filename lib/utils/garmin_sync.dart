@@ -8,6 +8,7 @@ import 'package:watch_connectivity_garmin/watch_connectivity_garmin.dart';
 import 'package:lanis/applets/timetable/student/apply_substitutions.dart';
 import 'package:lanis/applets/timetable/student/timetable_week_selection.dart';
 import 'package:lanis/core/school_schedule.dart';
+import 'package:lanis/utils/crash_guard.dart';
 import 'package:lanis/utils/logger.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -44,7 +45,7 @@ Future<void> _garminLock = Future<void>.value();
 /// Führt Garmin-Aufträge nacheinander aus (Timer, Hintergrund und manuelles
 /// Senden dürfen sich nicht überlappen, sonst kann das Plugin abstürzen).
 Future<T> _serialized<T>(Future<T> Function() job) {
-  final run = _garminLock.then((_) => job());
+  final run = _garminLock.then((_) => crashGuard('garmin', job));
   _garminLock = run.then<void>((_) {}, onError: (Object _) {});
   return run;
 }

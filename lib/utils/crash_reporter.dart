@@ -74,6 +74,9 @@ class CrashReporter with WidgetsBindingObserver {
     }
   }
 
+  /// Log sofort sichern (vor riskanten nativen Aufrufen).
+  void flushLog() => _persistLog(force: true);
+
   /// Nach dem ersten Bild aufrufen: zeigt ein offenes Absturz-Fenster.
   void showPendingIfAny() => _maybeShow();
 

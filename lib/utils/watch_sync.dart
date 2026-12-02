@@ -4,18 +4,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liblanis/liblanis.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 import 'package:lanis/utils/applet_settings.dart';
+import 'package:lanis/utils/crash_guard.dart';
 
 const watchLoginKind = 'schulportal-login-v1';
 const watchTimetableKind = 'schulportal-tt-v1';
 const _ttPrefix = 'stundenplan.php/';
 const ttSyncKeys = ['custom-lessons', 'hidden-lessons', 'lesson-colors'];
 
+/// Vom Absturz-Schutz ausgeschaltet (die App ist beim Senden abgestürzt).
+bool wearSyncOff = false;
+
 /// Handy: schickt eigene Stunden, ausgeblendete Stunden und Farben an die Uhr.
 /// Still im Hintergrund, Fehler werden ignoriert (Uhr evtl. nicht verbunden).
 Future<void> syncTimetableToWatch(
   TypedSettings settings, {
   Map<String, dynamic>? extra,
+  bool force = false,
 }) async {
+  if (wearSyncOff && !force) return;
+  try {
+    await crashGuard('wear', () => _syncTimetableToWatch(settings, extra));
+  } catch (_) {}
+}
+
+Future<void> _syncTimetableToWatch(
+  TypedSettings settings,
+  Map<String, dynamic>? extra,
+) async {
   try {
     final watch = WatchConnectivity();
     if (!await watch.isPaired) return;
