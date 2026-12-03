@@ -47,7 +47,10 @@ class CombinedAppletBuilder<T> extends ConsumerStatefulWidget {
 }
 
 class _CombinedAppletBuilderState<T>
-    extends ConsumerState<CombinedAppletBuilder<T>> {
+    extends ConsumerState<CombinedAppletBuilder<T>>
+    with WidgetsBindingObserver {
+  DateTime? _pausedAt;
+
   late Map<String, dynamic> appletSettings;
   bool _loading = true;
   bool _fetchStarted = false;
@@ -114,9 +117,28 @@ class _CombinedAppletBuilderState<T>
     }
   }
 
+  /// Nach längerer Zeit im Hintergrund beim Zurückkehren sofort aktualisieren
+  /// (der Zeitgeber steht im Hintergrund still, die Sitzung ist oft abgelaufen).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final since = _pausedAt;
+      _pausedAt = null;
+      if (since != null &&
+          DateTime.now().difference(since) > const Duration(minutes: 3) &&
+          mounted &&
+          TickerMode.of(context)) {
+        widget.parser.fetchData(forceRefresh: true);
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       initSettings();
@@ -147,6 +169,7 @@ class _CombinedAppletBuilderState<T>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.parser.stopAutoRefresh();
     super.dispose();
   }

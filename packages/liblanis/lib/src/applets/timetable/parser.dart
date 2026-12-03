@@ -24,10 +24,28 @@ class TimetableStudentParser extends AppletParser<TimeTable> {
 
   @override
   Future<TimeTable> getHome() async {
-    final Document? document = await getTimetableDocument();
+    Document? document = await getTimetableDocument();
     if (document == null) throw NetworkException();
-    return parseDocument(document);
+    if (_noTables(document)) {
+      // Keine Tabellen: nach langer Zeit im Hintergrund ist oft die Sitzung
+      // abgelaufen (Anmeldeseite statt Plan). Einmal neu anmelden, wiederholen.
+      try {
+        await ctx.session.authenticate();
+        final again = await getTimetableDocument();
+        if (again != null) document = again;
+      } catch (_) {}
+      if (_noTables(document!) && latestResponse?.content != null) {
+        // Weiterhin leer, aber vorher gab es Daten: lieber die alten Daten
+        // (als veraltet) zeigen als "keine Einträge".
+        throw UnauthorizedException('Timetable tables missing');
+      }
+    }
+    return parseDocument(document!);
   }
+
+  static bool _noTables(Document d) =>
+      d.querySelector('#all tbody') == null &&
+      d.querySelector('#own tbody') == null;
 
   /// Offline/fixture entry point used by tests and [getHome].
   TimeTable parseDocument(Document document) => parseDocumentHtml(document);

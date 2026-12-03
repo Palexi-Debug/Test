@@ -72,10 +72,30 @@ class SubstitutionsParser extends AppletParser<SubstitutionPlan> {
         ajaxByDate = await _fetchAllDays(document);
       } catch (_) {}
     }
-    final plan = parseDocumentHtml(document, ajaxByDate: ajaxByDate);
+    var plan = parseDocumentHtml(document, ajaxByDate: ajaxByDate);
     plan.filterAll(localFilter);
+    // Plötzlich ganz leer, obwohl vorher Einträge da waren: nach langer Zeit im
+    // Hintergrund ist oft die Sitzung abgelaufen und der Server liefert eine
+    // Anmeldeseite statt des Plans. Einmal neu anmelden und wiederholen.
+    if (_planIsEmpty(plan) && _planHasEntries(latestResponse?.content)) {
+      try {
+        await ctx.session.authenticate();
+        final doc2 = await getSubstitutionPlanDocument();
+        final ajax2 = await _fetchAllDays(doc2);
+        final plan2 = parseDocumentHtml(doc2, ajaxByDate: ajax2);
+        plan2.filterAll(localFilter);
+        plan = plan2;
+      } catch (_) {}
+    }
     return plan;
   }
+
+  static bool _planIsEmpty(SubstitutionPlan p) => p.days.every(
+    (d) => d.substitutions.isEmpty && (d.infos == null || d.infos!.isEmpty),
+  );
+
+  static bool _planHasEntries(SubstitutionPlan? p) =>
+      p != null && !_planIsEmpty(p);
 
   Future<Map<String, String>> _fetchAllDays(String document) async {
     final dates = getSubstitutionDates(document);
