@@ -34,3 +34,10 @@ Datei `Schulportal-macOS-buildN.zip`. Ad-hoc signiert, universal (arm64 + x86_64
 
 ## Offen
 - Erst bauen und testen, dann: Nachrichten antworten, Hintergrund-Aktualisierung (LaunchAgent/Login-Item), Menüleisten-Item, Desktop-Widget.
+
+## Stand 2026-12-03: Startseite wie auf Android (ungebaut, ungetestet)
+- `Dashboard.swift`: neues "Startseite anpassen" (Regler-Symbol oben): Spalten automatisch oder 1–7, Zeilenhöhe flach/mittel/hoch, Stil bunt/einfarbig, Ecken eckig/rund/sehr rund, Begrüßung an/aus. Alles in UserDefaults (`dashboard.*`) im `DashboardLayout`.
+- Pro Kachel ein Bearbeiten-Sheet (`TileEditSheet`): eigener Name, Breite 1–7, Höhe 1–4, Farbpalette (Auto = Standardfarbe pro Kachel), sichtbar, verschieben.
+- Größe ziehen: Kachel folgt live dem Finger/der Maus, andere Kacheln ordnen sich neu (`place(cols:resizing:)`), Chip mit Größe (z. B. 3 × 2).
+- Begrüßung (Guten Morgen/Tag/Abend) plus Datum statt nur Datum. Kein Benutzername, weil `AppModel` keinen hat.
+- Risiko beim Build: `Dashboard.swift` komplett neu zusammengesetzt (Sheets mit NavigationStack/Form, Bindings auf `layout`).
