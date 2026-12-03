@@ -49,6 +49,26 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+extension TileKind {
+    /// Standardfarbe im Stil "Bunt".
+    var defaultHex: String {
+        switch self {
+        case .now: return "1E88E5"
+        case .today: return "43A047"
+        case .subs: return "FB8C00"
+        case .events: return "8E24AA"
+        case .homework: return "00ACC1"
+        case .exams: return "E53935"
+        case .messages: return "3949AB"
+        case .week: return "6D4C41"
+        }
+    }
+}
+
+enum TilePalette {
+    static let hexes = ["E53935", "FB8C00", "FDD835", "43A047", "00ACC1", "1E88E5", "8E24AA", "D81B60", "6D4C41"]
+}
+
 struct TileConfig: Codable, Identifiable, Equatable {
     var kind: TileKind
     var w: Int
@@ -73,7 +93,51 @@ final class DashboardLayout: ObservableObject {
     @Published var tiles: [TileConfig] { didSet { save() } }
     @Published var editing = false
 
+    /// 0 = automatisch nach Breite, 1–7 = feste Spaltenzahl
+    @Published var columnsMode: Int { didSet { UserDefaults.standard.set(columnsMode, forKey: "dashboard.columns") } }
+    /// 0 flach, 1 mittel, 2 hoch
+    @Published var rowSize: Int { didSet { UserDefaults.standard.set(rowSize, forKey: "dashboard.rowSize") } }
+    /// 0 bunt, 1 einfarbig
+    @Published var style: Int { didSet { UserDefaults.standard.set(style, forKey: "dashboard.style") } }
+    /// 0 eckig, 1 rund, 2 sehr rund
+    @Published var radius: Int { didSet { UserDefaults.standard.set(radius, forKey: "dashboard.radius") } }
+    @Published var greeting: Bool { didSet { UserDefaults.standard.set(greeting, forKey: "dashboard.greeting") } }
+    @Published var names: [String: String] { didSet { UserDefaults.standard.set(names, forKey: "dashboard.names") } }
+    @Published var colors: [String: String] { didSet { UserDefaults.standard.set(colors, forKey: "dashboard.colors") } }
+
+    static let rowHeights: [CGFloat] = [100, 140, 190]
+    static let radii: [CGFloat] = [8, 18, 28]
+
+    var rowHeight: CGFloat { Self.rowHeights[min(max(rowSize, 0), 2)] }
+    var cornerRadius: CGFloat { Self.radii[min(max(radius, 0), 2)] }
+
+    func title(_ k: TileKind) -> String {
+        if let n = names[k.rawValue], !n.trimmingCharacters(in: .whitespaces).isEmpty { return n }
+        return k.title
+    }
+
+    func tint(_ k: TileKind) -> Color? {
+        if let h = colors[k.rawValue], !h.isEmpty { return Color(hex: h) }
+        return style == 0 ? Color(hex: k.defaultHex) : nil
+    }
+
+    func setName(_ k: TileKind, _ n: String) {
+        if n.isEmpty { names.removeValue(forKey: k.rawValue) } else { names[k.rawValue] = n }
+    }
+
+    func setColor(_ k: TileKind, _ hex: String?) {
+        if let hex { colors[k.rawValue] = hex } else { colors.removeValue(forKey: k.rawValue) }
+    }
+
     init() {
+        let d = UserDefaults.standard
+        columnsMode = d.object(forKey: "dashboard.columns") as? Int ?? 0
+        rowSize = d.object(forKey: "dashboard.rowSize") as? Int ?? 1
+        style = d.object(forKey: "dashboard.style") as? Int ?? 0
+        radius = d.object(forKey: "dashboard.radius") as? Int ?? 1
+        greeting = d.object(forKey: "dashboard.greeting") as? Bool ?? true
+        names = d.dictionary(forKey: "dashboard.names") as? [String: String] ?? [:]
+        colors = d.dictionary(forKey: "dashboard.colors") as? [String: String] ?? [:]
         if let d = UserDefaults.standard.data(forKey: Self.key),
            let saved = try? JSONDecoder().decode([TileConfig].self, from: d) {
             var list = saved
@@ -98,7 +162,20 @@ final class DashboardLayout: ObservableObject {
         if let d = try? JSONEncoder().encode(tiles) { UserDefaults.standard.set(d, forKey: Self.key) }
     }
 
-    func reset() { tiles = Self.defaults }
+    func reset() {
+        tiles = Self.defaults
+        names = [:]
+        colors = [:]
+    }
+
+    func resetAll() {
+        reset()
+        columnsMode = 0
+        rowSize = 1
+        style = 0
+        radius = 1
+        greeting = true
+    }
 
     func setVisible(_ id: String, _ v: Bool) {
         guard let i = tiles.firstIndex(where: { $0.id == id }) else { return }
@@ -107,7 +184,7 @@ final class DashboardLayout: ObservableObject {
 
     func setSpan(_ id: String, w: Int, h: Int) {
         guard let i = tiles.firstIndex(where: { $0.id == id }) else { return }
-        tiles[i].w = min(max(w, 1), 4)
+        tiles[i].w = min(max(w, 1), 7)
         tiles[i].h = min(max(h, 1), 4)
     }
 
@@ -130,12 +207,18 @@ final class DashboardLayout: ObservableObject {
 
     /// Setzt die sichtbaren Kacheln in ein Raster mit `cols` Spalten
     /// (jede Kachel kommt dorthin, wo sie am höchsten sitzen kann).
-    func place(cols: Int) -> (items: [PlacedTile], rows: Int) {
+    func place(cols: Int, resizing: (id: String, w: Int, h: Int)? = nil) -> (items: [PlacedTile], rows: Int) {
         var heights = Array(repeating: 0, count: cols)
         var out: [PlacedTile] = []
         for t in tiles where t.visible {
-            let w = min(max(t.w, 1), cols)
-            let h = max(t.h, 1)
+            var tw = t.w
+            var th = t.h
+            if let o = resizing, o.id == t.id {
+                tw = o.w
+                th = o.h
+            }
+            let w = min(max(tw, 1), cols)
+            let h = max(th, 1)
             var bestX = 0
             var bestY = Int.max
             for x in 0...(cols - w) {
@@ -203,22 +286,49 @@ struct DashboardView: View {
     @State private var dragging: String?
     @State private var resize: ResizeState?
     @State private var showSettings = false
+    @State private var showCustomize = false
+    @State private var editTile: TileKind?
 
     struct ResizeState {
         var id: String
+        var startW: Int
+        var startH: Int
         var w: Int
         var h: Int
     }
 
     private let gap: CGFloat = 14
-    private let rowH: CGFloat = 140
     private let pad: CGFloat = 16
+    private var rowH: CGFloat { layout.rowHeight }
 
-    private func columns(_ width: CGFloat) -> Int { width < 560 ? 2 : (width < 900 ? 3 : 4) }
+    private func columns(_ width: CGFloat) -> Int {
+        if layout.columnsMode > 0 { return min(layout.columnsMode, 7) }
+        let n = Int((width - 2 * pad + gap) / (165 + gap))
+        return min(max(n, 2), 7)
+    }
 
     private func size(w: Int, h: Int, unitW: CGFloat) -> CGSize {
         CGSize(width: CGFloat(w) * unitW + CGFloat(w - 1) * gap,
                height: CGFloat(h) * rowH + CGFloat(h - 1) * gap)
+    }
+
+    static func greetingText() -> String {
+        let h = Calendar.current.component(.hour, from: Date())
+        if h < 11 { return "Guten Morgen" }
+        if h < 17 { return "Guten Tag" }
+        return "Guten Abend"
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if layout.greeting {
+                Text(Self.greetingText()).font(.largeTitle.bold())
+                Text(Fmt.day.string(from: Date())).font(.title3).foregroundColor(.secondary)
+            } else {
+                Text(Fmt.day.string(from: Date())).font(.title2.bold())
+            }
+        }
+        .padding(.horizontal, 4)
     }
 
     var body: some View {
@@ -226,15 +336,16 @@ struct DashboardView: View {
             StatusBanner(date: model.snapshot.timetableAt)
             GeometryReader { geo in
                 let cols = columns(geo.size.width)
-                let placed = layout.place(cols: cols)
+                let ov: (id: String, w: Int, h: Int)? = resize.map { (id: $0.id, w: $0.w, h: $0.h) }
+                let placed = layout.place(cols: cols, resizing: ov)
                 let innerW = max(geo.size.width - 2 * pad, 200)
-                let unitW = (innerW - gap * CGFloat(cols - 1)) / CGFloat(cols)
+                let unitW = max((innerW - gap * CGFloat(cols - 1)) / CGFloat(cols), 20)
                 let rows = max(placed.rows, 1)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(Fmt.day.string(from: Date())).font(.title2.bold()).padding(.horizontal, 4)
+                        header
                         if layout.editing {
-                            Text("Bearbeiten: Kacheln gedrückt halten und ziehen, über das Menü ⋯ verschieben, Größe ändern oder ausblenden, am grünen Eck-Symbol in Breite und Höhe ziehen.")
+                            Text("Bearbeiten: Kacheln gedrückt halten und ziehen, mit dem Regler-Symbol Name, Farbe, Größe und Reihenfolge ändern, am grünen Eck-Symbol in Breite und Höhe ziehen.")
                                 .font(.footnote).foregroundColor(.secondary).padding(.horizontal, 4)
                         }
                         ZStack(alignment: .topLeading) {
@@ -256,9 +367,15 @@ struct DashboardView: View {
             }
         }
         .animation(ap.layoutAnimation, value: layout.tiles)
+        .animation(ap.layoutAnimation, value: resize?.w ?? 0)
+        .animation(ap.layoutAnimation, value: resize?.h ?? 0)
+        .animation(ap.layoutAnimation, value: layout.columnsMode)
+        .animation(ap.layoutAnimation, value: layout.rowSize)
         .background(GlassBackdrop())
         .refreshable { await model.refresh() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(item: $editTile) { k in TileEditSheet(kind: k).environmentObject(layout) }
+        .sheet(isPresented: $showCustomize) { DashboardCustomizeSheet().environmentObject(layout) }
         .navigationTitle("Heute")
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
@@ -268,6 +385,7 @@ struct DashboardView: View {
                 if layout.editing {
                     Button("Zurücksetzen") { layout.reset() }
                 }
+                Button { showCustomize = true } label: { Image(systemName: "slider.horizontal.3") }
                 Button(layout.editing ? "Fertig" : "Bearbeiten") { layout.editing.toggle() }
             }
         }
@@ -278,52 +396,42 @@ struct DashboardView: View {
     @ViewBuilder
     private func tile(_ p: PlacedTile, unitW: CGFloat, cols: Int) -> some View {
         let editing = layout.editing
-        TileCard(kind: p.cfg.kind)
+        let r = layout.cornerRadius
+        TileCard(kind: p.cfg.kind, title: layout.title(p.cfg.kind), tint: layout.tint(p.cfg.kind), radius: r)
             .overlay {
                 if editing {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: r, style: .continuous)
                         .stroke(Color.green, lineWidth: 2)
                         .allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if editing { controls(p, cols: cols) }
+                if editing { controls(p) }
             }
             .overlay(alignment: .bottomTrailing) {
                 if editing { resizeHandle(p, unitW: unitW, cols: cols) }
             }
-            .overlay(alignment: .topLeading) {
-                if let r = resize, r.id == p.id {
-                    let s = size(w: r.w, h: r.h, unitW: unitW)
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Color.green, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(Color.green.opacity(0.10)))
-                        .frame(width: s.width, height: s.height)
+            .overlay {
+                if let rs = resize, rs.id == p.id {
+                    Text("\(rs.w) × \(rs.h)")
+                        .font(.headline.monospacedDigit())
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(Color.green))
                         .allowsHitTesting(false)
                 }
             }
             .modifier(EditDrag(active: editing, id: p.id, dragging: $dragging, layout: layout))
     }
 
-    private func controls(_ p: PlacedTile, cols: Int) -> some View {
-        Menu {
-            Button { layout.shift(p.id, by: -1) } label: { Label("Nach vorn", systemImage: "chevron.left") }
-            Button { layout.shift(p.id, by: 1) } label: { Label("Nach hinten", systemImage: "chevron.right") }
-            Divider()
-            Button { layout.setSpan(p.id, w: p.cfg.w + 1, h: p.cfg.h) } label: { Label("Breiter", systemImage: "plus") }
-            Button { layout.setSpan(p.id, w: p.cfg.w - 1, h: p.cfg.h) } label: { Label("Schmaler", systemImage: "minus") }
-            Button { layout.setSpan(p.id, w: p.cfg.w, h: p.cfg.h + 1) } label: { Label("Höher", systemImage: "plus") }
-            Button { layout.setSpan(p.id, w: p.cfg.w, h: p.cfg.h - 1) } label: { Label("Niedriger", systemImage: "minus") }
-            Divider()
-            Button(role: .destructive) { layout.setVisible(p.id, false) } label: {
-                Label("Ausblenden", systemImage: "eye.slash")
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle.fill")
-                .font(.title3)
-                .foregroundColor(.green)
+    private func controls(_ p: PlacedTile) -> some View {
+        Button { editTile = p.cfg.kind } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.footnote.bold())
+                .foregroundColor(.white)
                 .padding(8)
+                .background(Circle().fill(Color.green))
+                .padding(6)
         }
     }
 
@@ -335,20 +443,20 @@ struct DashboardView: View {
             .background(Circle().fill(Color.green))
             .padding(6)
             .highPriorityGesture(
-                DragGesture(minimumDistance: 2)
+                DragGesture(minimumDistance: 2, coordinateSpace: .global)
                     .onChanged { v in
+                        let st = resize ?? ResizeState(id: p.id, startW: p.w, startH: p.h, w: p.w, h: p.h)
                         let dw = Int((v.translation.width / (unitW + gap)).rounded())
                         let dh = Int((v.translation.height / (rowH + gap)).rounded())
-                        resize = ResizeState(id: p.id,
-                                             w: min(max(p.w + dw, 1), cols),
-                                             h: min(max(p.h + dh, 1), 4))
+                        resize = ResizeState(id: st.id, startW: st.startW, startH: st.startH,
+                                             w: min(max(st.startW + dw, 1), cols),
+                                             h: min(max(st.startH + dh, 1), 4))
                     }
                     .onEnded { _ in
-                        if let r = resize { layout.setSpan(r.id, w: r.w, h: r.h) }
+                        if let rs = resize { layout.setSpan(rs.id, w: rs.w, h: rs.h) }
                         resize = nil
                     }
             )
-            
     }
 
     private var hiddenTiles: some View {
@@ -359,7 +467,7 @@ struct DashboardView: View {
             HStack {
                 ForEach(hidden) { c in
                     Button { layout.setVisible(c.id, true) } label: {
-                        Label(c.kind.title, systemImage: c.kind.icon)
+                        Label(layout.title(c.kind), systemImage: c.kind.icon)
                     }
                     .buttonStyle(.bordered)
                 }
@@ -369,22 +477,155 @@ struct DashboardView: View {
     }
 }
 
+// MARK: - Kachel bearbeiten
+
+struct TileEditSheet: View {
+    let kind: TileKind
+    @EnvironmentObject var layout: DashboardLayout
+    @Environment(\.dismiss) private var dismiss
+
+    private var cfg: TileConfig? { layout.tiles.first { $0.kind == kind } }
+
+    private var nameBinding: Binding<String> {
+        Binding(get: { layout.names[kind.rawValue] ?? "" }, set: { layout.setName(kind, $0) })
+    }
+
+    private var widthBinding: Binding<Int> {
+        Binding(get: { cfg?.w ?? 1 },
+                set: { layout.setSpan(kind.rawValue, w: $0, h: cfg?.h ?? 1) })
+    }
+
+    private var heightBinding: Binding<Int> {
+        Binding(get: { cfg?.h ?? 1 },
+                set: { layout.setSpan(kind.rawValue, w: cfg?.w ?? 1, h: $0) })
+    }
+
+    private var visibleBinding: Binding<Bool> {
+        Binding(get: { cfg?.visible ?? true }, set: { layout.setVisible(kind.rawValue, $0) })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Name") {
+                    TextField(kind.title, text: nameBinding)
+                }
+                Section("Größe") {
+                    Stepper("Breite: \(cfg?.w ?? 1)", value: widthBinding, in: 1...7)
+                    Stepper("Höhe: \(cfg?.h ?? 1)", value: heightBinding, in: 1...4)
+                }
+                Section("Farbe") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 46))], spacing: 8) {
+                        swatch(nil)
+                        ForEach(TilePalette.hexes, id: \.self) { swatch($0) }
+                    }
+                    .padding(.vertical, 4)
+                }
+                Section {
+                    Toggle("Sichtbar", isOn: visibleBinding)
+                    Button("Nach vorn schieben") { layout.shift(kind.rawValue, by: -1) }
+                    Button("Nach hinten schieben") { layout.shift(kind.rawValue, by: 1) }
+                }
+            }
+            .navigationTitle(layout.title(kind))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+        }
+        
+    }
+
+    private func swatch(_ hex: String?) -> some View {
+        let selected = layout.colors[kind.rawValue] == hex
+        return Button { layout.setColor(kind, hex) } label: {
+            ZStack {
+                Circle()
+                    .fill(hex.map { Color(hex: $0) } ?? Color.gray.opacity(0.25))
+                    .frame(width: 34, height: 34)
+                if hex == nil {
+                    Text("Auto").font(.system(size: 10, weight: .semibold)).foregroundColor(.secondary)
+                }
+                if selected {
+                    Circle().strokeBorder(Color.primary, lineWidth: 3).frame(width: 42, height: 42)
+                }
+            }
+            .frame(width: 46, height: 46)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Startseite anpassen
+
+struct DashboardCustomizeSheet: View {
+    @EnvironmentObject var layout: DashboardLayout
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Raster") {
+                    Picker("Spalten", selection: $layout.columnsMode) {
+                        Text("Automatisch").tag(0)
+                        ForEach(1...7, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    Picker("Zeilenhöhe", selection: $layout.rowSize) {
+                        Text("Flach").tag(0)
+                        Text("Mittel").tag(1)
+                        Text("Hoch").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section("Aussehen") {
+                    Picker("Stil", selection: $layout.style) {
+                        Text("Bunt").tag(0)
+                        Text("Einfarbig").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    Picker("Ecken", selection: $layout.radius) {
+                        Text("Eckig").tag(0)
+                        Text("Rund").tag(1)
+                        Text("Sehr rund").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Begrüßung anzeigen", isOn: $layout.greeting)
+                }
+                Section {
+                    Button("Alles zurücksetzen", role: .destructive) { layout.resetAll() }
+                }
+            }
+            .navigationTitle("Startseite anpassen")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+        }
+        
+    }
+}
+
 // MARK: - Kachelinhalt
 
 struct TileCard: View {
     let kind: TileKind
+    var title: String? = nil
+    var tint: Color? = nil
+    var radius: CGFloat = 18
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(kind.title, systemImage: kind.icon)
-                .font(.subheadline.bold()).foregroundColor(.secondary)
+            Label(title ?? kind.title, systemImage: kind.icon)
+                .font(.subheadline.bold()).foregroundColor(tint ?? .secondary)
             ScrollView(.vertical, showsIndicators: false) {
                 content.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(14)
+        .padding(radius > 20 ? 18 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassCard(cornerRadius: 18)
+        .glassCard(tint: tint, cornerRadius: radius)
     }
 
     @ViewBuilder
