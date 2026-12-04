@@ -65,3 +65,9 @@ Daten kommen automatisch vom Handy, Updates moeglichst automatisch.
 - Neues optionales Feld `idx` im Handy-Payload (Index der laufenden/nächsten Stunde, aus `lib/core/school_schedule.dart` auf dem Handy). `DataStore.idx`/`idxFresh`; die Heute-Seite scrollt beim Start und bei jeder neuen Nachricht dorthin (ohne `idx` wie bisher per Uhrzeit).
 - Neue .prg per USB aus dem Release `garmin-N` installieren; die Handy-App sendet `idx` auch an ältere Uhr-Versionen (wird dort ignoriert).
 - Build-Status: nach dem Push in GitHub Actions prüfen.
+
+## Version 0.2.0 (2026-12-04, Version 2)
+- Seiten zeichnen sich alle 30 s neu (Timer in `MainView.onShow/onHide`), Countdown und "Jetzt" laufen also von allein.
+- Vertretungen: Liste scrollt (hoch/runter blättert erst durch die Karten, dann zur nächsten Seite), Fuß "x-y von N".
+- Jetzt-Seite zeigt Vertretung/Entfall zum aktuellen Fach (Zuordnung über gleichen Fachnamen, `subFor`), Heute-Liste hat farbigen Streifen (rot Entfall, gelb Vertretung).
+- Nachrichtenformat unverändert, Handy-App muss nicht aktualisiert werden. Ungetestet auf der Uhr.

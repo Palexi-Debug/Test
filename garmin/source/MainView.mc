@@ -14,6 +14,10 @@ class MainView extends WatchUi.View {
     static var scrollMax = 0.0;
     static var scrollInit = false;
     static var ROW_H = 42;
+    // Vertretungen: Index der ersten sichtbaren Karte und Anzahl sichtbarer Karten
+    static var subTop = 0;
+    static var subRows = 3;
+    var refresh = new Timer.Timer();
     const PAGES = 4;
     const ACCENT = 0x7986CB;
     const AMBER = 0xFFC107;
@@ -24,6 +28,38 @@ class MainView extends WatchUi.View {
 
     function initialize() {
         View.initialize();
+    }
+
+    // Solange die Seite sichtbar ist, alle 30 s neu zeichnen (Countdown, laufende Stunde)
+    function onShow() as Void {
+        refresh.stop();
+        refresh.start(method(:onTimer), 30000, true);
+    }
+
+    function onHide() as Void {
+        refresh.stop();
+    }
+
+    function onTimer() as Void {
+        WatchUi.requestUpdate();
+    }
+
+    // Vertretung/Entfall zu einem Fach (gleicher Fachname), sonst null
+    function subFor(name as String) {
+        var n = name.toLower();
+        if (n.length() == 0) { return null; }
+        for (var i = 0; i < DataStore.subs.size(); i++) {
+            var f = DataStore.subs[i]["fach"].toLower();
+            if (f.length() > 0 && (n.find(f) != null || f.find(n) != null)) {
+                return DataStore.subs[i];
+            }
+        }
+        return null;
+    }
+
+    function isOut(s) as Boolean {
+        var art = s["art"];
+        return art.find("ntfall") != null || art.find("Frei") != null;
     }
 
     function hm(m as Number) as String {
@@ -133,6 +169,17 @@ class MainView extends WatchUi.View {
         dc.drawText(w / 2, y, Graphics.FONT_SMALL, label, Graphics.TEXT_JUSTIFY_CENTER);
         y += Graphics.getFontHeight(Graphics.FONT_SMALL) + 10;
 
+        var sub = subFor(main["n"]);
+        if (sub != null) {
+            var out = isOut(sub);
+            var line = sub["art"];
+            if (!sub["vertr"].equals("")) { line = line + " " + sub["vertr"]; }
+            if (!sub["raum"].equals("")) { line = line + " " + sub["raum"]; }
+            dc.setColor(out ? RED : AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y, Graphics.FONT_XTINY, line, Graphics.TEXT_JUSTIFY_CENTER);
+            y += Graphics.getFontHeight(Graphics.FONT_XTINY) + 8;
+        }
+
         var follow = cur != null ? next : after;
         if (follow != null && y < h - BOTTOM - 20) {
             dc.setColor(0x999999, Graphics.COLOR_TRANSPARENT);
@@ -181,6 +228,11 @@ class MainView extends WatchUi.View {
             var active = l["s"] <= now && now < l["e"];
             dc.setColor(active ? 0x283593 : CARD, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(6, y + 2, w - 12, rowH - 4, 10);
+            var rs = subFor(l["n"]);
+            if (rs != null) {
+                dc.setColor(isOut(rs) ? RED : AMBER, Graphics.COLOR_TRANSPARENT);
+                dc.fillRoundedRectangle(6, y + 2, 5, rowH - 4, 2);
+            }
             var cy = y + rowH / 2;
             dc.setColor(active ? Graphics.COLOR_WHITE : 0xAAAAAA, Graphics.COLOR_TRANSPARENT);
             dc.drawText(16, cy, Graphics.FONT_XTINY, hm(l["s"]), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -237,16 +289,19 @@ class MainView extends WatchUi.View {
         }
         var cardH = 70;
         var maxRows = (h - BOTTOM - TOP) / cardH;
+        subRows = maxRows;
+        if (subTop > size - maxRows) { subTop = size - maxRows; }
+        if (subTop < 0) { subTop = 0; }
         var y = TOP;
-        for (var i = 0; i < size && i < maxRows; i++) {
+        for (var i = subTop; i < size && i < subTop + maxRows; i++) {
             var s = DataStore.subs[i];
             dc.setColor(CARD, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(6, y + 2, w - 12, cardH - 6, 12);
 
             var art = s["art"];
-            var isOut = art.find("ntfall") != null || art.find("Frei") != null;
+            var gone = isOut(s);
             // farbiger Streifen links
-            dc.setColor(isOut ? RED : AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(gone ? RED : AMBER, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(6, y + 2, 6, cardH - 6, 3);
 
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
@@ -255,7 +310,7 @@ class MainView extends WatchUi.View {
             dc.drawText(22, y + 8, f, head, Graphics.TEXT_JUSTIFY_LEFT);
 
             var y2 = y + 8 + Graphics.getFontHeight(f) + 4;
-            dc.setColor(isOut ? RED : AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(gone ? RED : AMBER, Graphics.COLOR_TRANSPARENT);
             dc.drawText(22, y2, Graphics.FONT_XTINY, art, Graphics.TEXT_JUSTIFY_LEFT);
             var x = 22 + dc.getTextWidthInPixels(art, Graphics.FONT_XTINY) + 12;
             var info = "";
@@ -267,7 +322,9 @@ class MainView extends WatchUi.View {
         }
         if (size > maxRows) {
             dc.setColor(0x777777, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h - 24, Graphics.FONT_XTINY, "+" + (size - maxRows) + " weitere", Graphics.TEXT_JUSTIFY_CENTER);
+            var last = subTop + maxRows;
+            if (last > size) { last = size; }
+            dc.drawText(w / 2, h - 24, Graphics.FONT_XTINY, "" + (subTop + 1) + "-" + last + " von " + size, Graphics.TEXT_JUSTIFY_CENTER);
         }
     }
 }
@@ -306,6 +363,11 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
             scrollBy(MainView.ROW_H * 2);
             return true;
         }
+        if (MainView.page == 2 && MainView.subTop + MainView.subRows < DataStore.subs.size()) {
+            MainView.subTop += 1;
+            WatchUi.requestUpdate();
+            return true;
+        }
         MainView.page = (MainView.page + 1) % 4;
         WatchUi.requestUpdate();
         return true;
@@ -314,6 +376,11 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
     function onPreviousPage() as Boolean {
         if (MainView.page == 1 && MainView.scrollTarget > 1) {
             scrollBy(-MainView.ROW_H * 2);
+            return true;
+        }
+        if (MainView.page == 2 && MainView.subTop > 0) {
+            MainView.subTop -= 1;
+            WatchUi.requestUpdate();
             return true;
         }
         MainView.page = (MainView.page + 3) % 4;
