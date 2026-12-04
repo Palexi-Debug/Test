@@ -349,7 +349,7 @@ struct LessonDetail: View {
                     dismiss()
                 } label: { Label("\(l.name) immer ausblenden", systemImage: "eye.slash.fill") }
             }
-            .buttonStyle(.bordered)
+            .glassButtons()
             Spacer(minLength: 0)
         }
         .padding(20)

@@ -410,6 +410,7 @@ struct DashboardView: View {
                             Text("Bearbeiten: Kacheln frei ziehen oder auf eine andere legen, um zu tauschen (nichts rutscht von allein), über den Stift Name, Farbe und Größe ändern, grüne Ecke unten rechts ziehen: Größe ändern.")
                                 .font(.footnote).foregroundColor(.secondary).padding(.horizontal, 4)
                         }
+                        GlassContainer(spacing: 24) {
                         ZStack(alignment: .topLeading) {
                             if layout.editing { gridCells(cols: cols, rows: rows, unitW: unitW) }
                             ForEach(placed.items) { p in
@@ -423,6 +424,7 @@ struct DashboardView: View {
                             if let m = moving, let p = placed.items.first(where: { $0.id == m.id }) {
                                 ghost(p, m, unitW: unitW, cols: cols, items: placed.items)
                             }
+                        }
                         }
                         .frame(width: innerW,
                                height: CGFloat(rows) * rowH + CGFloat(rows - 1) * gap,
@@ -623,7 +625,7 @@ struct DashboardView: View {
                     Button { layout.setVisible(c.id, true) } label: {
                         Label(layout.title(c.kind), systemImage: c.kind.icon)
                     }
-                    .buttonStyle(.bordered)
+                    .glassButtons()
                 }
             }
         }

@@ -25,16 +25,25 @@ jobs:
           if [ -n "$LATEST" ]; then sudo xcode-select -s "$LATEST"; fi
           xcodebuild -version
           xcrun --sdk macosx --show-sdk-version
+      - name: Paket-Cache (SwiftSoup usw.)
+        uses: actions/cache@v4
+        with:
+          path: macos-swift/SourcePackages
+          key: spm-macos-${{ hashFiles('macos-swift/project.yml') }}
       - name: Projekt erzeugen
         run: |
-          brew install xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
           cd macos-swift && xcodegen generate
       - name: Bauen (universal, ad-hoc signiert)
         run: |
           cd macos-swift
+          # Test-Läufe (manuell) nur für Apple Silicon = deutlich schneller, Releases universal
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then ARCHS_VAL="arm64"; else ARCHS_VAL="arm64 x86_64"; fi
           xcodebuild -project Schulportal.xcodeproj -scheme Schulportal -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build \
-            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            -clonedSourcePackagesDirPath SourcePackages \
+            DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO \
+            ARCHS="$ARCHS_VAL" ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO \
             CURRENT_PROJECT_VERSION=${{ env.BUILD_ID }} build
       - name: Zip

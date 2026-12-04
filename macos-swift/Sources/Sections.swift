@@ -35,8 +35,7 @@ struct TimetableView: View {
                     }
                     .foregroundColor(sel ? .white : .primary)
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(sel ? Color.accentColor : Color.gray.opacity(0.12)))
+                    .glassPill(tint: sel ? Color.accentColor : nil)
                 }
                 .buttonStyle(.plain)
             }
