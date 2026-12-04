@@ -64,3 +64,9 @@ am 2026-11-28 entfernt; sie liegen weiter auf `main`.
 - Größe ziehen: Kachel folgt live dem Finger/der Maus, andere Kacheln ordnen sich neu (`place(cols:resizing:)`), Chip mit Größe (z. B. 3 × 2).
 - Begrüßung (Guten Morgen/Tag/Abend) plus Datum statt nur Datum. Kein Benutzername, weil `AppModel` keinen hat.
 - Risiko beim Build: `Dashboard.swift` komplett neu zusammengesetzt (Sheets mit NavigationStack/Form, Bindings auf `layout`).
+
+## Stand 2026-12-04: Feste Kachel-Positionen, großer Resize-Griff, Stundenplan iPad (ungebaut, ungetestet)
+- Startseite: Kacheln haben gespeicherte Positionen je Spaltenzahl (`TileConfig.pos`). Nichts rutscht mehr von allein: beim ersten Verschieben/Größe-Ändern wird die Anordnung eingefroren (`freeze`). Verschieben per Geste (`MoveGesture`: iPad/iPhone kurz halten + ziehen, Mac sofort ziehen), grüner Platzhalter zeigt das Ziel, belegte Felder werden übersprungen (`nearestFree`). Größe ändern wird auf freie Fläche begrenzt. Im Bearbeiten-Modus sieht man ein Raster und zwei Extra-Zeilen.
+- Resize-Griff: Trefferfläche 72×72 pt statt nur dem Symbol.
+- Stundenplan iPad: Wochenraster füllt die Höhe (Skalierung aus Fensterhöhe), heutiger Tag getönt, Spaltenlinien, Zeiger-Hover, Pfeiltasten wechseln den Tag in der Tagesansicht.
+- Risiko beim Build: `Dashboard.swift` (Gesten, `for … where … { break }` in `place`), `Timetable.swift` (`HoverLift`).

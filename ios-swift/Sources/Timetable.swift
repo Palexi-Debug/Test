@@ -12,6 +12,26 @@ enum SubjectPalette {
     }
 }
 
+// MARK: - Zeigerhilfe (iPad-Maus/Trackpad, Mac)
+
+struct HoverLift: ViewModifier {
+    #if os(macOS)
+    @State private var hovering = false
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.hoverEffect(.highlight)
+        #else
+        content
+            .scaleEffect(hovering ? 1.02 : 1)
+            .shadow(color: .black.opacity(hovering ? 0.18 : 0), radius: 5, y: 2)
+            .animation(.easeOut(duration: 0.12), value: hovering)
+            .onHover { hovering = $0 }
+        #endif
+    }
+}
+
 // MARK: - Block einer Stunde
 
 struct LessonBlock: View {
@@ -68,6 +88,7 @@ struct LessonBlock: View {
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
             .stroke(now ? Color.green : Color.clear, lineWidth: 2))
         .opacity(cancelled && dim ? 0.6 : 1)
+        .modifier(HoverLift())
     }
 
     private var isChanged: Bool {
@@ -90,6 +111,9 @@ struct TimeGrid: View {
     var onPick: (Lesson, Int) -> Void = { _, _ in }
 
     private var axisW: CGFloat { compact ? 22 : 42 }
+
+    /// Länge des Zeitrasters in Minuten (für "an die Fensterhöhe anpassen").
+    var minutes: Int { span.end - span.start }
 
     private var span: (start: Int, end: Int) {
         var s = t.rows.map(\.startMin).min() ?? 480
@@ -149,7 +173,10 @@ struct TimeGrid: View {
 
     private func column(_ d: Int, _ sp: (start: Int, end: Int), _ height: CGFloat) -> some View {
         let ls = PlanLogic.lessons(t, own: own, day: d)
+        let isToday = d == PlanLogic.todayIndex
         return ZStack(alignment: .topLeading) {
+            Rectangle().fill(isToday ? Color.accentColor.opacity(0.07) : Color.clear)
+            Rectangle().fill(Color.secondary.opacity(0.12)).frame(width: 0.5)
             ForEach(t.rows, id: \.rowIndex) { r in
                 Rectangle().fill(Color.secondary.opacity(0.15)).frame(height: 0.5)
                     .offset(y: CGFloat(r.startMin - sp.start) * scale)
@@ -278,6 +305,17 @@ struct TimetableView: View {
         .padding(.horizontal).padding(.vertical, 6)
     }
 
+    // Pfeiltasten wechseln den Tag (Hardware-Tastatur)
+    private func keyShortcuts(_ count: Int) -> some View {
+        HStack {
+            Button("") { day = max(day - 1, 0) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { day = min(day + 1, count - 1) }.keyboardShortcut(.rightArrow, modifiers: [])
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .allowsHitTesting(false)
+    }
+
     // Zusammenfassung eines Tages
     private func summary(_ t: Timetable, _ d: Int) -> some View {
         let ls = PlanLogic.lessons(t, own: own(t), day: d)
@@ -305,16 +343,25 @@ struct TimetableView: View {
                 if let t = tt {
                     let count = PlanLogic.dayCount(t, own: own(t))
                     if effMode == .week {
-                        ScrollView {
-                            TimeGrid(t: t, subs: subs, own: own(t), days: Array(0..<count),
-                                     scale: sizeClass == .regular ? 1.2 : 0.95,
-                                     compact: sizeClass != .regular, dim: ap.dimCancelled,
-                                     showDayHeaders: true) { l, d in picked = PickedLesson(l: l, day: d) }
-                                .padding(.horizontal, 6).padding(.vertical, 8)
+                        GeometryReader { geo in
+                            let days = Array(0..<count)
+                            let regular = sizeClass == .regular
+                            let minutes = TimeGrid(t: t, subs: subs, own: own(t), days: days).minutes
+                            // iPad: Raster füllt die Höhe (kein Scrollen nötig), iPhone: feste Größe
+                            let fit = (geo.size.height - 64) / CGFloat(max(minutes, 1))
+                            let scale = regular ? min(max(fit, 1.0), 2.8) : 0.95
+                            ScrollView {
+                                TimeGrid(t: t, subs: subs, own: own(t), days: days,
+                                         scale: scale,
+                                         compact: !regular, dim: ap.dimCancelled,
+                                         showDayHeaders: true) { l, d in picked = PickedLesson(l: l, day: d) }
+                                    .padding(.horizontal, regular ? 12 : 6).padding(.vertical, 8)
+                            }
                         }
                     } else {
                         strip(t, count)
                         summary(t, day)
+                        keyShortcuts(count)
                         TabView(selection: $day) {
                             ForEach(0..<count, id: \.self) { d in
                                 ScrollView {
