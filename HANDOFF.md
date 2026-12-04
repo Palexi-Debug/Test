@@ -70,3 +70,4 @@ am 2026-11-28 entfernt; sie liegen weiter auf `main`.
 - Resize-Griff: Trefferfläche 72×72 pt statt nur dem Symbol.
 - Stundenplan iPad: Wochenraster füllt die Höhe (Skalierung aus Fensterhöhe), heutiger Tag getönt, Spaltenlinien, Zeiger-Hover, Pfeiltasten wechseln den Tag in der Tagesansicht.
 - Risiko beim Build: `Dashboard.swift` (Gesten, `for … where … { break }` in `place`), `Timetable.swift` (`HoverLift`).
+- Kacheln tauschen: auf eine andere Kachel ziehen tauscht beide (orangener Platzhalter zeigt, wohin die andere geht), sonst nächster freier Platz (`swapPlan`).

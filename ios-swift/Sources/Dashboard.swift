@@ -218,6 +218,22 @@ final class DashboardLayout: ObservableObject {
         return true
     }
 
+    /// Tauschen: Liegt das Ziel genau auf einer anderen Kachel und passen beide an den neuen Platz,
+    /// wechseln sie die Positionen.
+    static func swapPlan(_ items: [PlacedTile], moving p: PlacedTile, cols: Int, x: Int, y: Int)
+        -> (other: PlacedTile, ox: Int, oy: Int)? {
+        let hit = items.filter { $0.id != p.id && overlaps($0, x: x, y: y, w: p.w, h: p.h) }
+        guard hit.count == 1, let o = hit.first else { return nil }
+        let ox = min(max(p.x, 0), max(cols - o.w, 0))
+        let oy = p.y
+        let rest = items.filter { $0.id != p.id && $0.id != o.id }
+        guard rectFree(rest, ignoring: nil, x: x, y: y, w: p.w, h: p.h),
+              rectFree(rest, ignoring: nil, x: ox, y: oy, w: o.w, h: o.h) else { return nil }
+        let moved = PlacedTile(cfg: p.cfg, x: x, y: y, w: p.w, h: p.h)
+        if overlaps(moved, x: ox, y: oy, w: o.w, h: o.h) { return nil }
+        return (other: o, ox: ox, oy: oy)
+    }
+
     /// Nächster freier Platz zur Wunschposition (für das Ablegen beim Verschieben).
     static func nearestFree(_ items: [PlacedTile], ignoring id: String?, cols: Int,
                             w: Int, h: Int, x: Int, y: Int) -> (x: Int, y: Int) {
@@ -398,7 +414,7 @@ struct DashboardView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         header
                         if layout.editing {
-                            Text("Bearbeiten: Kachel kurz gedrückt halten und ziehen, um sie frei zu verschieben (nichts rutscht von allein). Regler-Symbol: Name, Farbe, Größe. Grüne Ecke unten rechts ziehen: Größe ändern.")
+                            Text("Bearbeiten: Kachel kurz gedrückt halten und ziehen: frei verschieben oder auf eine andere Kachel legen, um beide zu tauschen (nichts rutscht von allein). Regler-Symbol: Name, Farbe, Größe. Grüne Ecke unten rechts ziehen: Größe ändern.")
                                 .font(.footnote).foregroundColor(.secondary).padding(.horizontal, 4)
                         }
                         ZStack(alignment: .topLeading) {
@@ -467,6 +483,9 @@ struct DashboardView: View {
                         let target = dropTarget(p, MoveState(id: p.id, dx: t.width, dy: t.height),
                                                 unitW: unitW, cols: cols, items: items)
                         layout.setPosition(p.id, cols: cols, x: target.x, y: target.y)
+                        if let sw = target.swap {
+                            layout.setPosition(sw.other.id, cols: cols, x: sw.ox, y: sw.oy)
+                        }
                     }
                     moving = nil
                 }))
@@ -498,10 +517,14 @@ struct DashboardView: View {
     // MARK: Verschieben
 
     private func dropTarget(_ p: PlacedTile, _ m: MoveState, unitW: CGFloat, cols: Int,
-                            items: [PlacedTile]) -> (x: Int, y: Int) {
+                            items: [PlacedTile]) -> (x: Int, y: Int, swap: (other: PlacedTile, ox: Int, oy: Int)?) {
         let cx = min(max(p.x + Int((m.dx / (unitW + gap)).rounded()), 0), max(cols - p.w, 0))
         let cy = max(p.y + Int((m.dy / (rowH + gap)).rounded()), 0)
-        return DashboardLayout.nearestFree(items, ignoring: p.id, cols: cols, w: p.w, h: p.h, x: cx, y: cy)
+        if let sw = DashboardLayout.swapPlan(items, moving: p, cols: cols, x: cx, y: cy) {
+            return (x: cx, y: cy, swap: sw)
+        }
+        let f = DashboardLayout.nearestFree(items, ignoring: p.id, cols: cols, w: p.w, h: p.h, x: cx, y: cy)
+        return (x: f.x, y: f.y, swap: nil)
     }
 
     private func ghost(_ p: PlacedTile, _ m: MoveState, unitW: CGFloat, cols: Int,
@@ -509,12 +532,22 @@ struct DashboardView: View {
         let t = dropTarget(p, m, unitW: unitW, cols: cols, items: items)
         let sz = size(w: p.w, h: p.h, unitW: unitW)
         let r = layout.cornerRadius
-        return RoundedRectangle(cornerRadius: r, style: .continuous)
-            .strokeBorder(Color.green, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            .background(RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.green.opacity(0.12)))
-            .frame(width: sz.width, height: sz.height)
-            .offset(x: CGFloat(t.x) * (unitW + gap), y: CGFloat(t.y) * (rowH + gap))
-            .allowsHitTesting(false)
+        return ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: r, style: .continuous)
+                .strokeBorder(Color.green, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                .background(RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.green.opacity(0.12)))
+                .frame(width: sz.width, height: sz.height)
+                .offset(x: CGFloat(t.x) * (unitW + gap), y: CGFloat(t.y) * (rowH + gap))
+            if let sw = t.swap {
+                let os = size(w: sw.other.w, h: sw.other.h, unitW: unitW)
+                RoundedRectangle(cornerRadius: r, style: .continuous)
+                    .strokeBorder(Color.orange, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                    .background(RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.orange.opacity(0.12)))
+                    .frame(width: os.width, height: os.height)
+                    .offset(x: CGFloat(sw.ox) * (unitW + gap), y: CGFloat(sw.oy) * (rowH + gap))
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     private func gridCells(cols: Int, rows: Int, unitW: CGFloat) -> some View {
