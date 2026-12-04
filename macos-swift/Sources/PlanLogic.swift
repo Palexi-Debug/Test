@@ -2,6 +2,34 @@ import Foundation
 
 enum LessonState { case normal, cancelled, changed(Substitution) }
 
+/// Vom Nutzer ausgeblendete Stunden: "c|Fach|Lehrer" = Fach immer, "s|Fach|Tag|Start" = nur diese Stunde.
+enum HiddenLessons {
+    static let key = "ap.hiddenLessons"
+
+    static var all: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+
+    static func courseKey(_ l: Lesson) -> String { "c|\(l.name)|\(l.teacher)" }
+
+    static func slotKey(_ l: Lesson, day: Int) -> String { "s|\(l.name)|\(day)|\(l.startMin)" }
+
+    static func isHidden(_ l: Lesson, day: Int) -> Bool {
+        let a = all
+        if a.isEmpty { return false }
+        return a.contains(courseKey(l)) || a.contains(slotKey(l, day: day))
+    }
+
+    static func label(_ k: String) -> String {
+        let p = k.components(separatedBy: "|")
+        if p.count >= 3, p[0] == "c" {
+            return p[2].isEmpty ? "\(p[1]) (immer)" : "\(p[1]) · \(p[2]) (immer)"
+        }
+        if p.count >= 4, p[0] == "s", let d = Int(p[2]), let m = Int(p[3]), d >= 0, d < dayShort.count {
+            return "\(p[1]) · \(dayShort[d]) \(Fmt.minutes(m))"
+        }
+        return k
+    }
+}
+
 /// Gemeinsame Stundenplan-Logik (G/U-Woche, Vertretungen, aktuelle Stunde).
 enum PlanLogic {
     static func monday(_ t: Timetable) -> Date {
@@ -34,7 +62,7 @@ enum PlanLogic {
     static func lessons(_ t: Timetable, own: Bool, day: Int) -> [Lesson] {
         let p = plan(t, own: own)
         guard day >= 0, day < p.count else { return [] }
-        return p[day].filter { visible($0, t) }.sorted { $0.startMin < $1.startMin }
+        return p[day].filter { visible($0, t) && !HiddenLessons.isHidden($0, day: day) }.sorted { $0.startMin < $1.startMin }
     }
 
     static func hourNumbers(_ l: Lesson, _ t: Timetable) -> [Int] {

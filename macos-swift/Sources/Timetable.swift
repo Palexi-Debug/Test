@@ -171,6 +171,44 @@ struct TimeGrid: View {
         .frame(width: axisW, height: height, alignment: .topLeading)
     }
 
+    private struct PlacedLane: Identifiable {
+        let l: Lesson
+        let lane: Int
+        let lanes: Int
+        var id: String { l.id + "|\(l.startMin)" }
+    }
+
+    /// Verteilt Stunden, die sich zeitlich überschneiden, auf nebeneinanderliegende Spuren.
+    private func lanes(_ ls: [Lesson]) -> [PlacedLane] {
+        var out: [PlacedLane] = []
+        var cluster: [(Lesson, Int)] = []
+        var laneEnds: [Int] = []
+        var clusterEnd = Int.min
+        func flush() {
+            let n = max(laneEnds.count, 1)
+            for (l, lane) in cluster { out.append(PlacedLane(l: l, lane: lane, lanes: n)) }
+            cluster = []
+            laneEnds = []
+        }
+        for l in ls {
+            if l.startMin >= clusterEnd {
+                flush()
+                clusterEnd = l.endMin
+            } else {
+                clusterEnd = max(clusterEnd, l.endMin)
+            }
+            var lane = laneEnds.count
+            for (i, e) in laneEnds.enumerated() where e <= l.startMin {
+                lane = i
+                break
+            }
+            if lane == laneEnds.count { laneEnds.append(l.endMin) } else { laneEnds[lane] = l.endMin }
+            cluster.append((l, lane))
+        }
+        flush()
+        return out
+    }
+
     private func column(_ d: Int, _ sp: (start: Int, end: Int), _ height: CGFloat) -> some View {
         let ls = PlanLogic.lessons(t, own: own, day: d)
         let isToday = d == PlanLogic.todayIndex
@@ -181,13 +219,18 @@ struct TimeGrid: View {
                 Rectangle().fill(Color.secondary.opacity(0.15)).frame(height: 0.5)
                     .offset(y: CGFloat(r.startMin - sp.start) * scale)
             }
-            ForEach(ls) { l in
-                LessonBlock(l: l, st: PlanLogic.state(l, dayIndex: d, t, subs),
-                            now: PlanLogic.isNow(l, dayIndex: d), compact: compact, dim: dim)
-                    .frame(height: max(CGFloat(l.endMin - l.startMin) * scale - 3, 18))
-                    .padding(.horizontal, 2)
-                    .offset(y: CGFloat(l.startMin - sp.start) * scale + 1.5)
-                    .onTapGesture { onPick(l, d) }
+            // Überschneidende Stunden stehen nebeneinander statt übereinander
+            GeometryReader { geo in
+                ForEach(lanes(ls)) { p in
+                    let w = geo.size.width / CGFloat(p.lanes)
+                    LessonBlock(l: p.l, st: PlanLogic.state(p.l, dayIndex: d, t, subs),
+                                now: PlanLogic.isNow(p.l, dayIndex: d), compact: compact || p.lanes > 1, dim: dim)
+                        .frame(width: max(w - 3, 10),
+                               height: max(CGFloat(p.l.endMin - p.l.startMin) * scale - 3, 18))
+                        .offset(x: CGFloat(p.lane) * w + 1.5,
+                                y: CGFloat(p.l.startMin - sp.start) * scale + 1.5)
+                        .onTapGesture { onPick(p.l, d) }
+                }
             }
             if d == PlanLogic.todayIndex {
                 TimelineView(.everyMinute) { _ in
@@ -207,6 +250,48 @@ struct TimeGrid: View {
     }
 }
 
+// MARK: - Ausgeblendete Stunden
+
+struct HiddenLessonsSheet: View {
+    @EnvironmentObject var ap: Appearance
+    @Environment(\.dismiss) private var dismiss
+
+    #if os(macOS)
+    private static let minW: CGFloat = 400
+    private static let minH: CGFloat = 340
+    #else
+    private static let minW: CGFloat = 0
+    private static let minH: CGFloat = 0
+    #endif
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if ap.hiddenLessons.isEmpty {
+                    Text("Es sind keine Stunden ausgeblendet.").foregroundColor(.secondary)
+                }
+                ForEach(ap.hiddenLessons, id: \.self) { k in
+                    HStack {
+                        Text(HiddenLessons.label(k))
+                        Spacer()
+                        Button("Einblenden") { ap.showLesson(k) }.buttonStyle(.borderless)
+                    }
+                }
+                if ap.hiddenLessons.count > 1 {
+                    Button("Alle einblenden", role: .destructive) { ap.hiddenLessons = [] }
+                }
+            }
+            .navigationTitle("Ausgeblendete Stunden")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+        }
+        .frame(minWidth: Self.minW, minHeight: Self.minH)
+    }
+}
+
 // MARK: - Detail
 
 struct PickedLesson: Identifiable {
@@ -219,6 +304,8 @@ struct LessonDetail: View {
     let p: PickedLesson
     let t: Timetable
     let st: LessonState
+    @EnvironmentObject var ap: Appearance
+    @Environment(\.dismiss) private var dismiss
 
     private func row(_ icon: String, _ text: String, _ color: Color = .primary) -> some View {
         HStack(spacing: 10) {
@@ -251,6 +338,18 @@ struct LessonDetail: View {
                 if !s.hinweis.isEmpty { row("text.bubble", s.hinweis) }
             case .normal: EmptyView()
             }
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    ap.hideLesson(HiddenLessons.slotKey(l, day: p.day))
+                    dismiss()
+                } label: { Label("Nur diese Stunde ausblenden", systemImage: "eye.slash") }
+                Button {
+                    ap.hideLesson(HiddenLessons.courseKey(l))
+                    dismiss()
+                } label: { Label("\(l.name) immer ausblenden", systemImage: "eye.slash.fill") }
+            }
+            .buttonStyle(.bordered)
             Spacer(minLength: 0)
         }
         .padding(20)

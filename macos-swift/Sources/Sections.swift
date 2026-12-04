@@ -14,6 +14,7 @@ struct TimetableView: View {
     @State private var mode: Mode = .week
     @State private var day = min(max(Calendar.current.component(.weekday, from: Date()) + 5, 0) % 7, 4)
     @State private var picked: PickedLesson?
+    @State private var showHidden = false
 
     private var tt: Timetable? { model.snapshot.timetable }
     private var subs: [Substitution] { ap.subsInPlan ? model.snapshot.substitutions : [] }
@@ -105,6 +106,7 @@ struct TimetableView: View {
             if let t = tt {
                 VStack(spacing: 0) {
                     LessonDetail(p: p, t: t, st: PlanLogic.state(p.l, dayIndex: p.day, t, subs))
+                        .environmentObject(ap)
                     HStack {
                         Spacer()
                         Button("Fertig") { picked = nil }.keyboardShortcut(.defaultAction)
@@ -113,6 +115,9 @@ struct TimetableView: View {
                 }
                 .frame(width: 400)
             }
+        }
+        .sheet(isPresented: $showHidden) {
+            HiddenLessonsSheet().environmentObject(ap)
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -131,6 +136,10 @@ struct TimetableView: View {
                     }
                     .pickerStyle(.segmented)
                     .frame(width: 170)
+                }
+                if !ap.hiddenLessons.isEmpty {
+                    Button { showHidden = true } label: { Label("Ausgeblendete Stunden", systemImage: "eye.slash") }
+                        .help("Ausgeblendete Stunden anzeigen oder wieder einblenden")
                 }
                 if tt != nil {
                     Menu {
