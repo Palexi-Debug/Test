@@ -153,3 +153,6 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 - Spur aus build 83: `BadParcelableException: ClassNotFoundException when unmarshalling: com.garmin.android.connectiq.IQDevice` im BroadcastReceiver des Connect-IQ-SDKs (Intent `...APPLICATION_INFO` von Garmin Connect). R8 hatte die SDK-Klassen umbenannt (Receiver heißt `j8`), Garmin Connect schickt den Parcelable aber mit dem Originalnamen.
 - Fix: `android/app/proguard-rules.pro` mit `-keep class com.garmin.** { *; }`, Parcelable-CREATOR und Flutter-Regeln; `build.gradle` (release) verweist jetzt per `proguardFiles` darauf (vorher wurde die Datei nirgends eingebunden).
 - Risiko: Falls die App nach dem Update nicht startet, liegt es an den neuen proguardFiles (Flutter-Standardregeln ersetzt?). Dann in `proguard-rules.pro` ergänzen oder `proguardFiles` wieder entfernen und stattdessen `minifyEnabled false` testen.
+
+## Garmin: mehr Infos für die Vertretungen (build-85)
+- `garmin_sync.dart`: Vertretungen schicken zusätzlich `lehrer`, `fachalt`, `raumalt`, `kl` (Klasse) und `hinweis` (Hinweis + Hinweis2, max. 60 Zeichen). Die alte Uhr-App 0.2.0 ignoriert die neuen Felder, ab 0.3.0 zeigt sie sie.

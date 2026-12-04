@@ -316,6 +316,18 @@ Future<String?> _sendDataImpl(
               'art': _cut(_clean(x.art), 14),
               'vertr': _cut(_clean(x.vertreter), 6),
               'raum': _cut(_clean(x.raum), 6),
+              'lehrer': _cut(_clean(x.lehrer), 6),
+              'fachalt': _cut(_clean(x.fach_alt), 14),
+              'raumalt': _cut(_clean(x.raum_alt), 6),
+              'kl': _cut(_clean(x.klasse), 8),
+              'hinweis': _cut(
+                _clean(
+                  [x.hinweis, x.hinweis2]
+                      .where((e) => e != null && '$e'.trim().isNotEmpty && '$e' != '-')
+                      .join(' · '),
+                ),
+                60,
+              ),
             });
           }
         }
