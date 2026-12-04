@@ -25,16 +25,23 @@ jobs:
           if [ -n "$LATEST" ]; then sudo xcode-select -s "$LATEST"; fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
+      - name: Paket-Cache (SwiftSoup usw.)
+        uses: actions/cache@v4
+        with:
+          path: ios-swift/SourcePackages
+          key: spm-ios-${{ hashFiles('ios-swift/project.yml') }}
       - name: Projekt erzeugen
         run: |
-          brew install xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
           cd ios-swift && xcodegen generate
       - name: Bauen (ohne Signatur)
         run: |
           cd ios-swift
           xcodebuild -project Schulportal.xcodeproj -scheme Schulportal -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build -clonedSourcePackagesDirPath SourcePackages \
+            DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION=${{ env.BUILD_ID }} build
       - name: App-Gruppe (Entitlements) für das Widget einbetten
         continue-on-error: true

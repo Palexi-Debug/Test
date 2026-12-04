@@ -349,7 +349,7 @@ struct LessonDetail: View {
                     dismiss()
                 } label: { Label("\(l.name) immer ausblenden", systemImage: "eye.slash.fill") }
             }
-            .buttonStyle(.bordered)
+            .glassButtons()
             Spacer(minLength: 0)
         }
         .padding(20)
@@ -396,8 +396,7 @@ struct TimetableView: View {
                     }
                     .foregroundColor(sel ? .white : .primary)
                     .frame(maxWidth: .infinity).padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(sel ? Color.accentColor : Color.gray.opacity(0.12)))
+                    .glassPill(tint: sel ? Color.accentColor : nil)
                 }
                 .buttonStyle(.plain)
             }

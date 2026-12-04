@@ -13,9 +13,8 @@ struct GlassCard: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            content
-                .background(shape.fill((tint ?? .clear).opacity(tint == nil ? 0 : 0.16)))
-                .glassEffect(.regular, in: shape)
+            // Echtes, getöntes Liquid Glass
+            content.glassEffect(tint.map { Glass.regular.tint($0.opacity(0.45)) } ?? Glass.regular, in: shape)
         } else {
             fallback(content, shape)
         }
@@ -41,6 +40,68 @@ struct GlassCard: ViewModifier {
 extension View {
     func glassCard(tint: Color? = nil, cornerRadius: CGFloat = 18) -> some View {
         modifier(GlassCard(tint: tint, cornerRadius: cornerRadius))
+    }
+}
+
+/// Echtes Liquid Glass (iOS/macOS 26) für Container, Knöpfe und Chips; davor Material bzw. Standardknöpfe.
+struct GlassContainer<Content: View>: View {
+    var spacing: CGFloat = 14
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) { content() }
+        } else {
+            content()
+        }
+        #else
+        content()
+        #endif
+    }
+}
+
+struct GlassPill: ViewModifier {
+    var tint: Color?
+    var cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content.glassEffect(tint.map { Glass.regular.tint($0).interactive() } ?? Glass.regular.interactive(), in: shape)
+        } else {
+            content.background(shape.fill(tint ?? Color.gray.opacity(0.12)))
+        }
+        #else
+        content.background(shape.fill(tint ?? Color.gray.opacity(0.12)))
+        #endif
+    }
+}
+
+struct GlassButtons: ViewModifier {
+    var prominent: Bool
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            if prominent { content.buttonStyle(.glassProminent) } else { content.buttonStyle(.glass) }
+        } else {
+            if prominent { content.buttonStyle(.borderedProminent) } else { content.buttonStyle(.bordered) }
+        }
+        #else
+        if prominent { content.buttonStyle(.borderedProminent) } else { content.buttonStyle(.bordered) }
+        #endif
+    }
+}
+
+extension View {
+    func glassPill(tint: Color? = nil, cornerRadius: CGFloat = 12) -> some View {
+        modifier(GlassPill(tint: tint, cornerRadius: cornerRadius))
+    }
+
+    func glassButtons(prominent: Bool = false) -> some View {
+        modifier(GlassButtons(prominent: prominent))
     }
 }
 
@@ -126,6 +187,20 @@ struct LoginView: View {
 
 // MARK: - Hauptansicht
 
+struct MinimizeTabBar: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
 struct RootView: View {
     @EnvironmentObject var model: AppModel
 
@@ -144,6 +219,7 @@ struct RootView: View {
             LearnView()
                 .tabItem { Label("Unterricht", systemImage: "book") }
         }
+        .modifier(MinimizeTabBar())
     }
 }
 

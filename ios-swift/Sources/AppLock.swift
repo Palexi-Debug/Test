@@ -62,7 +62,7 @@ struct LockView: View {
                 Image(systemName: "lock.fill").font(.system(size: 44))
                 Text("Schulportal ist gesperrt").font(.headline)
                 Button("Entsperren") { Task { await lock.unlock() } }
-                    .buttonStyle(.borderedProminent)
+                    .glassButtons(prominent: true)
             }
             .padding(30)
             .glassCard(cornerRadius: 26)

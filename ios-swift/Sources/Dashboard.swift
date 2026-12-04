@@ -417,6 +417,7 @@ struct DashboardView: View {
                             Text("Bearbeiten: Kachel kurz gedrückt halten und ziehen: frei verschieben oder auf eine andere Kachel legen, um beide zu tauschen (nichts rutscht von allein). Regler-Symbol: Name, Farbe, Größe. Grüne Ecke unten rechts ziehen: Größe ändern.")
                                 .font(.footnote).foregroundColor(.secondary).padding(.horizontal, 4)
                         }
+                        GlassContainer(spacing: 24) {
                         ZStack(alignment: .topLeading) {
                             if layout.editing { gridCells(cols: cols, rows: rows, unitW: unitW) }
                             ForEach(placed.items) { p in
@@ -430,6 +431,7 @@ struct DashboardView: View {
                             if let m = moving, let p = placed.items.first(where: { $0.id == m.id }) {
                                 ghost(p, m, unitW: unitW, cols: cols, items: placed.items)
                             }
+                        }
                         }
                         .frame(width: innerW,
                                height: CGFloat(rows) * rowH + CGFloat(rows - 1) * gap,
@@ -618,7 +620,7 @@ struct DashboardView: View {
                     Button { layout.setVisible(c.id, true) } label: {
                         Label(layout.title(c.kind), systemImage: c.kind.icon)
                     }
-                    .buttonStyle(.bordered)
+                    .glassButtons()
                 }
             }
         }

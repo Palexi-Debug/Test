@@ -72,3 +72,7 @@ am 2026-11-28 entfernt; sie liegen weiter auf `main`.
 - Risiko beim Build: `Dashboard.swift` (Gesten, `for … where … { break }` in `place`), `Timetable.swift` (`HoverLift`).
 - Kacheln tauschen: auf eine andere Kachel ziehen tauscht beide (orangener Platzhalter zeigt, wohin die andere geht), sonst nächster freier Platz (`swapPlan`).
 - Stundenplan-Fehler behoben: überschneidende Stunden liegen nebeneinander (`TimeGrid.lanes`), Stunden lassen sich ausblenden (im Detail: nur diese Stunde / Fach immer; `HiddenLessons` in PlanLogic.swift, Liste in `Appearance.hiddenLessons`, Auge-Knopf in der Leiste öffnet `HiddenLessonsSheet`). Ausgeblendete Stunden fehlen auch in Startseite/Widget, weil sie über `PlanLogic.lessons` laufen.
+
+## Echtes Liquid Glass + schnellere Builds (2026-12-04)
+- `GlassCard` nutzt unter iOS/macOS 26 getöntes `glassEffect` (`Glass.regular.tint`), neue Helfer `GlassContainer` (GlassEffectContainer um die Kacheln), `glassPill` (Tag-Chips), `glassButtons` (.glass/.glassProminent); iOS: Tab-Leiste minimiert beim Scrollen (`MinimizeTabBar`). Leisten/Sidebar werden mit dem Xcode-26-SDK vom System als Liquid Glass gezeichnet. Unter 26 bleibt der Material-Fallback.
+- CI: `DEBUG_INFORMATION_FORMAT=dwarf`, kein Index-Store, SwiftPM-Cache; macOS-Testläufe (workflow_dispatch) nur arm64, Releases universal.
