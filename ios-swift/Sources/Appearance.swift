@@ -31,6 +31,7 @@ final class Appearance: ObservableObject {
     @Published var dimCancelled: Bool { didSet { Self.d.set(dimCancelled, forKey: "ap.dimCancelled") } }
     @Published var remind: Bool { didSet { Self.d.set(remind, forKey: "ap.remind") } }
     @Published var remindAll: Bool { didSet { Self.d.set(remindAll, forKey: "ap.remindAll") } }
+    @Published var hiddenLessons: [String] { didSet { Self.d.set(hiddenLessons, forKey: HiddenLessons.key) } }
 
     init() {
         let d = Self.d
@@ -41,6 +42,15 @@ final class Appearance: ObservableObject {
         dimCancelled = d.object(forKey: "ap.dimCancelled") as? Bool ?? true
         remind = d.bool(forKey: "ap.remind")
         remindAll = d.bool(forKey: "ap.remindAll")
+        hiddenLessons = d.stringArray(forKey: HiddenLessons.key) ?? []
+    }
+
+    func hideLesson(_ key: String) {
+        if !hiddenLessons.contains(key) { hiddenLessons.append(key) }
+    }
+
+    func showLesson(_ key: String) {
+        hiddenLessons.removeAll { $0 == key }
     }
 
     var accent: Color { Color(hex: accentHex) }
