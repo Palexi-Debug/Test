@@ -71,7 +71,7 @@ android {
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
             shrinkResources false //important to keep the notification icon in release mode
             // Eigene R8-Regeln (u. a. Garmin Connect IQ: IQDevice darf nicht umbenannt werden)
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
 
         debug {
