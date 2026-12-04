@@ -13,7 +13,7 @@ class MainView extends WatchUi.View {
     static var scrollTarget = 0.0;
     static var scrollMax = 0.0;
     static var scrollInit = false;
-    static var ROW_H = 42;
+    static var ROW_H = 50;
     // Vertretungen: Index der ersten sichtbaren Karte und Anzahl sichtbarer Karten
     static var subTop = 0;
     static var subRows = 3;
@@ -60,6 +60,16 @@ class MainView extends WatchUi.View {
     function isOut(s) as Boolean {
         var art = s["art"];
         return art.find("ntfall") != null || art.find("Frei") != null;
+    }
+
+    // Text auf Breite kuerzen (mit ".." am Ende)
+    function clip(dc as Dc, text as String, maxW as Number, font as Graphics.FontType) as String {
+        if (dc.getTextWidthInPixels(text, font) <= maxW) { return text; }
+        var t = text;
+        while (t.length() > 1 && dc.getTextWidthInPixels(t + "..", font) > maxW) {
+            t = t.substring(0, t.length() - 1);
+        }
+        return t + "..";
     }
 
     function hm(m as Number) as String {
@@ -181,14 +191,22 @@ class MainView extends WatchUi.View {
         }
 
         var follow = cur != null ? next : after;
-        if (follow != null && y < h - BOTTOM - 20) {
+        if (follow != null && y < h - BOTTOM - 44) {
+            dc.setColor(CARD, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(12, y, w - 24, 40, 10);
+            var cy = y + 20;
+            dc.setColor(AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(22, cy, Graphics.FONT_XTINY, hm(follow["s"]), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            var rw = dc.getTextWidthInPixels(follow["r"], Graphics.FONT_XTINY);
             dc.setColor(0x999999, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, y, Graphics.FONT_XTINY, "Danach: " + follow["n"] + " " + hm(follow["s"]), Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w - 22, cy, Graphics.FONT_XTINY, follow["r"], Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(80, cy, Graphics.FONT_XTINY, clip(dc, follow["n"], w - 80 - rw - 36, Graphics.FONT_XTINY), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
     }
 
     function drawToday(dc as Dc, w as Number, h as Number, now as Number) as Void {
-        var rowH = 42;
+        var rowH = ROW_H;
         var maxRows = (h - BOTTOM - TOP) / rowH;
         var size = DataStore.lessons.size();
         if (size == 0) {
@@ -226,6 +244,7 @@ class MainView extends WatchUi.View {
             if (y + rowH < TOP || y > h - BOTTOM) { continue; }
             var l = DataStore.lessons[i];
             var active = l["s"] <= now && now < l["e"];
+            var past = l["e"] <= now;
             dc.setColor(active ? 0x283593 : CARD, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(6, y + 2, w - 12, rowH - 4, 10);
             var rs = subFor(l["n"]);
@@ -234,14 +253,26 @@ class MainView extends WatchUi.View {
                 dc.fillRoundedRectangle(6, y + 2, 5, rowH - 4, 2);
             }
             var cy = y + rowH / 2;
-            dc.setColor(active ? Graphics.COLOR_WHITE : 0xAAAAAA, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(16, cy, Graphics.FONT_XTINY, hm(l["s"]), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-            dc.setColor(AMBER, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w - 16, cy, Graphics.FONT_XTINY, l["r"], Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
-            var roomW = dc.getTextWidthInPixels(l["r"], Graphics.FONT_XTINY);
-            var f = fit(dc, l["n"], w - 96 - roomW - 24, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY]);
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(86, cy, f, l["n"], Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            var fh = Graphics.getFontHeight(Graphics.FONT_XTINY);
+            // Zeit: Beginn gross, Ende darunter
+            dc.setColor(active ? Graphics.COLOR_WHITE : (past ? 0x666666 : 0xDDDDDD), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(18, cy - fh + 1, Graphics.FONT_XTINY, hm(l["s"]), Graphics.TEXT_JUSTIFY_LEFT);
+            dc.setColor(past ? 0x555555 : 0x888888, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(18, cy - 1, Graphics.FONT_XTINY, hm(l["e"]), Graphics.TEXT_JUSTIFY_LEFT);
+            // Raum als Marke rechts
+            var room = l["r"];
+            var chipX = w - 16;
+            if (!room.equals("")) {
+                var rw = dc.getTextWidthInPixels(room, Graphics.FONT_XTINY);
+                chipX = w - 16 - rw - 14;
+                dc.setColor(active ? 0x3949AB : 0x2A2D45, Graphics.COLOR_TRANSPARENT);
+                dc.fillRoundedRectangle(chipX, cy - fh / 2 - 1, rw + 14, fh + 2, 8);
+                dc.setColor(past ? 0x777777 : AMBER, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(chipX + 7, cy, Graphics.FONT_XTINY, room, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+            var f = fit(dc, l["n"], chipX - 84 - 8, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY]);
+            dc.setColor(past ? 0x777777 : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(84, cy, f, l["n"], Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         dc.clearClip();
         if (scrollCur < scrollMax - 1) {
@@ -287,37 +318,68 @@ class MainView extends WatchUi.View {
             dc.drawText(w / 2, h / 2, Graphics.FONT_MEDIUM, "Keine Vertretungen", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
-        var cardH = 70;
+        var cardH = 112;
         var maxRows = (h - BOTTOM - TOP) / cardH;
+        if (maxRows < 1) { maxRows = 1; }
         subRows = maxRows;
         if (subTop > size - maxRows) { subTop = size - maxRows; }
         if (subTop < 0) { subTop = 0; }
+        var fh = Graphics.getFontHeight(Graphics.FONT_XTINY);
         var y = TOP;
         for (var i = subTop; i < size && i < subTop + maxRows; i++) {
             var s = DataStore.subs[i];
+            var gone = isOut(s);
+            var col = gone ? RED : AMBER;
             dc.setColor(CARD, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(6, y + 2, w - 12, cardH - 6, 12);
-
-            var art = s["art"];
-            var gone = isOut(s);
-            // farbiger Streifen links
-            dc.setColor(gone ? RED : AMBER, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(col, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(6, y + 2, 6, cardH - 6, 3);
 
+            // Kopf: Stunde + Fach (bei Fachwechsel: alt > neu), rechts Klasse
+            var fach = s["fach"];
+            if (fach.equals("")) { fach = s["fachalt"]; }
+            else if (!s["fachalt"].equals("") && !s["fachalt"].equals(fach)) { fach = s["fachalt"] + " > " + fach; }
+            var kl = s["kl"];
+            var klW = kl.equals("") ? 0 : dc.getTextWidthInPixels(kl, Graphics.FONT_XTINY) + 8;
+            var head = s["std"] + ". Std  " + fach;
+            var f = fit(dc, head, w - 44 - klW, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY]);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            var head = s["std"] + ". Std  " + s["fach"];
-            var f = fit(dc, head, w - 44, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY]);
-            dc.drawText(22, y + 8, f, head, Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(22, y + 7, f, clip(dc, head, w - 44 - klW, f), Graphics.TEXT_JUSTIFY_LEFT);
+            if (klW > 0) {
+                dc.setColor(0x999999, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(w - 18, y + 9, Graphics.FONT_XTINY, kl, Graphics.TEXT_JUSTIFY_RIGHT);
+            }
 
-            var y2 = y + 8 + Graphics.getFontHeight(f) + 4;
-            dc.setColor(gone ? RED : AMBER, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(22, y2, Graphics.FONT_XTINY, art, Graphics.TEXT_JUSTIFY_LEFT);
-            var x = 22 + dc.getTextWidthInPixels(art, Graphics.FONT_XTINY) + 12;
-            var info = "";
-            if (!s["vertr"].equals("")) { info = s["vertr"]; }
-            if (!s["raum"].equals("")) { info = info + (info.equals("") ? "" : "  ") + s["raum"]; }
-            dc.setColor(0xBBBBBB, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, y2, Graphics.FONT_XTINY, info, Graphics.TEXT_JUSTIFY_LEFT);
+            // Zeile 2: Art
+            var y2 = y + 7 + Graphics.getFontHeight(f) + 2;
+            dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(22, y2, Graphics.FONT_XTINY, clip(dc, s["art"], w - 44, Graphics.FONT_XTINY), Graphics.TEXT_JUSTIFY_LEFT);
+
+            // Zeile 3: Lehrer > Vertreter  und  Raum (alt > neu)
+            var who = "";
+            if (!s["vertr"].equals("")) {
+                who = s["lehrer"].equals("") ? s["vertr"] : (s["lehrer"] + " > " + s["vertr"]);
+            } else if (!s["lehrer"].equals("")) {
+                who = s["lehrer"];
+            }
+            var room = "";
+            if (!s["raum"].equals("")) {
+                room = s["raumalt"].equals("") || s["raumalt"].equals(s["raum"]) ? s["raum"] : (s["raumalt"] + " > " + s["raum"]);
+            }
+            var line = who;
+            if (!room.equals("")) { line = line + (line.equals("") ? "" : "   ") + room; }
+            var y3 = y2 + fh;
+            dc.setColor(0xDDDDDD, Graphics.COLOR_TRANSPARENT);
+            if (!line.equals("")) {
+                dc.drawText(22, y3, Graphics.FONT_XTINY, clip(dc, line, w - 44, Graphics.FONT_XTINY), Graphics.TEXT_JUSTIFY_LEFT);
+                y3 += fh;
+            }
+
+            // Zeile 4: Hinweis
+            if (!s["hinweis"].equals("")) {
+                dc.setColor(0x9AA0C8, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(22, y3, Graphics.FONT_XTINY, clip(dc, s["hinweis"], w - 44, Graphics.FONT_XTINY), Graphics.TEXT_JUSTIFY_LEFT);
+            }
             y += cardH;
         }
         if (size > maxRows) {

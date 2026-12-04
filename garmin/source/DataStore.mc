@@ -5,7 +5,7 @@ import Toybox.System;
 // Aktuelle Daten. s/e = Start/Ende in Minuten seit 0 Uhr.
 module DataStore {
     // Muss zur version in manifest.xml passen.
-    const VERSION = "0.2.0";
+    const VERSION = "0.3.0";
 
     var live = false;
     var syncMin = -1;
@@ -27,8 +27,10 @@ module DataStore {
     ];
 
     var subs = [
-        {"std" => "3", "fach" => "Biologie", "art" => "Vertretung", "vertr" => "MLR", "raum" => "N 02"},
-        {"std" => "5", "fach" => "Geschichte", "art" => "Entfall", "vertr" => "", "raum" => ""}
+        {"std" => "3", "fach" => "Biologie", "art" => "Vertretung", "vertr" => "MLR", "raum" => "N 02",
+         "lehrer" => "KRA", "hinweis" => "Aufgaben im Buch S. 42", "fachalt" => "", "raumalt" => "N 01", "kl" => "10b"},
+        {"std" => "5", "fach" => "Geschichte", "art" => "Entfall", "vertr" => "", "raum" => "",
+         "lehrer" => "WEB", "hinweis" => "", "fachalt" => "", "raumalt" => "", "kl" => "10b"}
     ];
 
     function num(v, def as Number) as Number {
@@ -57,7 +59,10 @@ module DataStore {
             var s = a[i];
             if (s instanceof Dictionary) {
                 out.add({"std" => str(s["std"]), "fach" => str(s["fach"]), "art" => str(s["art"]),
-                         "vertr" => str(s["vertr"]), "raum" => str(s["raum"])});
+                         "vertr" => str(s["vertr"]), "raum" => str(s["raum"]),
+                         "lehrer" => str(s["lehrer"]), "hinweis" => str(s["hinweis"]),
+                         "fachalt" => str(s["fachalt"]), "raumalt" => str(s["raumalt"]),
+                         "kl" => str(s["kl"])});
             }
         }
         return out;

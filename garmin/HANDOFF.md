@@ -71,3 +71,9 @@ Daten kommen automatisch vom Handy, Updates moeglichst automatisch.
 - Vertretungen: Liste scrollt (hoch/runter blättert erst durch die Karten, dann zur nächsten Seite), Fuß "x-y von N".
 - Jetzt-Seite zeigt Vertretung/Entfall zum aktuellen Fach (Zuordnung über gleichen Fachnamen, `subFor`), Heute-Liste hat farbigen Streifen (rot Entfall, gelb Vertretung).
 - Nachrichtenformat unverändert, Handy-App muss nicht aktualisiert werden. Ungetestet auf der Uhr.
+
+## Version 0.3.0 (2026-12-04): Stundenplan und Vertretungen neu
+- Heute: Zeilen 50 px hoch, Beginn und Ende untereinander, Raum als Marke rechts, vergangene Stunden gedimmt, laufende Stunde blau, Streifen bei Vertretung/Entfall.
+- Jetzt: "Danach" als Karte.
+- Vertretungen: Karten mit Stunde, Fach (alt > neu), Klasse, Art, Lehrer > Vertreter, Raum alt > neu, Hinweis (braucht Handy-App ab build-85, sonst nur die alten Felder). 2 Karten pro Bildschirm, Scrollen wie 0.2.0.
+- Ungetestet auf der Uhr (Textbreiten, `clip()` kürzt mit "..").
