@@ -5,11 +5,31 @@ import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 
+
+/// Schreibt bei einem Java/Kotlin-Absturz (auch aus fremden Threads, z. B. Garmin-SDK)
+/// die Fehlerspur in eine Datei, damit der nächste Start sie im Bericht zeigen kann.
+class TraceHandler(
+    private val dir: File,
+    private val prev: Thread.UncaughtExceptionHandler?
+) : Thread.UncaughtExceptionHandler {
+    override fun uncaughtException(t: Thread, e: Throwable) {
+        try {
+            val sw = java.io.StringWriter()
+            e.printStackTrace(java.io.PrintWriter(sw))
+            File(dir, "last_java_crash.txt").writeText(
+                "Zeit: " + java.util.Date() + "\nThread: " + t.name + "\n" + sw.toString().take(6000)
+            )
+        } catch (x: Throwable) {
+        }
+        prev?.uncaughtException(t, e)
+    }
+}
 
 class MainActivity: FlutterFragmentActivity() {
     private val createFileCode = 1404
@@ -17,6 +37,14 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        try {
+            val prev = Thread.getDefaultUncaughtExceptionHandler()
+            if (prev !is TraceHandler) {
+                Thread.setDefaultUncaughtExceptionHandler(TraceHandler(applicationContext.filesDir, prev))
+            }
+        } catch (e: Throwable) {
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -82,6 +110,19 @@ class MainActivity: FlutterFragmentActivity() {
                     } catch (e: Exception) {
                     }
                     result.success(out)
+                }
+                "javaCrash" -> {
+                    // Fehlerspur des letzten Java/Kotlin-Absturzes (wird danach gelöscht)
+                    var text = ""
+                    try {
+                        val f = File(applicationContext.filesDir, "last_java_crash.txt")
+                        if (f.exists()) {
+                            text = f.readText()
+                            f.delete()
+                        }
+                    } catch (e: Throwable) {
+                    }
+                    result.success(text)
                 }
                 "isInstalled" -> {
                     val pkg = call.argument<String>("package") ?: ""

@@ -143,3 +143,8 @@ Branches/Kanäle: siehe README. Ungetestet auf Geräten, sofern nicht anders ver
 ## Stand 2026-12-03: Leere Pläne nach langer Zeit im Hintergrund (Android, ungebaut)
 - Ursache: Nach langer Zeit ist die Sitzung abgelaufen; der Server liefert eine Anmeldeseite statt des Plans. Der Stundenplan-Parser gab dann bei fehlenden Tabellen still einen leeren Plan zurück (und der Vertretungsplan einen leeren Plan, wenn keine Tage gefunden wurden) → "keine Einträge".
 - Fix: Stundenplan `getHome`: ohne Tabellen einmal neu anmelden und wiederholen; weiterhin leer + vorher Daten → `UnauthorizedException` (zeigt die alten Daten als veraltet). Vertretungsplan `getHome`: plötzlich ganz leer, obwohl vorher Einträge → einmal neu anmelden und wiederholen. `CombinedAppletBuilder`: nach > 3 Minuten im Hintergrund beim Zurückkehren sofort `fetchData(forceRefresh: true)`.
+
+## Java-Absturzspur (build-83)
+- Log des Freundes (build 82, SM-A376B, Android 17): Absturz (Java/Kotlin) ca. 66 s nach "Schutz: garmin startet", also nach Ende des Dart-Auftrags, aus einem Hintergrund-Thread des Garmin-SDKs. Der Bericht hatte keine Spur.
+- `MainActivity.kt`: `TraceHandler` (Default-UncaughtExceptionHandler) schreibt `last_java_crash.txt`; Kanal `de.palexi.schulportal/screen` Methode `javaCrash` liest und löscht sie.
+- `crash_reporter.dart`: Spur kommt in den Bericht ("--- Java-Absturzspur ---") und ins Log; enthält sie "garmin"/"connectiq" bzw. "wearable", wird die Schutz-Markierung gesetzt, sodass der Teil beim Start abgeschaltet wird (`_blameFromTrace`).

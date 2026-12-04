@@ -89,6 +89,28 @@ class CrashReporter with WidgetsBindingObserver {
     }
   }
 
+  Future<String> _javaCrashText() async {
+    try {
+      return await _channel.invokeMethod<String>('javaCrash') ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Zeigt die Spur auf einen Teil mit nativem Plugin: Schutz dafür einschalten.
+  Future<void> _blameFromTrace(String trace) async {
+    final t = trace.toLowerCase();
+    final names = <String>[
+      if (t.contains('garmin') || t.contains('connectiq')) 'garmin',
+      if (t.contains('wearable') || t.contains('watch_connectivity') || t.contains('watchconnectivity')) 'wear',
+    ];
+    for (final n in names) {
+      try {
+        await File('${_dir!.path}/guard_$n.flag').writeAsString('1', flush: true);
+      } catch (_) {}
+    }
+  }
+
   File get _flag => File('${_dir!.path}/session.flag');
   File get _sessionLog => File('${_dir!.path}/session_log.txt');
   File get _reportFile => File('${_dir!.path}/crash_report.txt');
@@ -103,6 +125,11 @@ class CrashReporter with WidgetsBindingObserver {
       if (exitText.isNotEmpty) {
         logger.i('Letzte Prozess-Enden:\n$exitText');
       }
+      final javaTrace = await _javaCrashText();
+      if (javaTrace.isNotEmpty) {
+        logger.e('Java-Absturzspur:\n$javaTrace');
+        await _blameFromTrace(javaTrace);
+      }
       String previous = '';
       if (await _flag.exists()) previous = (await _flag.readAsString()).trim();
       // Nur ein Absturz, wenn dieselbe Version zuletzt lief: ein Update oder
@@ -115,6 +142,7 @@ class CrashReporter with WidgetsBindingObserver {
           'Die App wurde unerwartet beendet (Absturz).',
           previousLog: oldLog,
           exitInfo: exitText,
+          javaTrace: javaTrace,
         );
         _pendingIsCrash = true;
         await _reportFile.writeAsString(_pending!);
@@ -245,6 +273,7 @@ class CrashReporter with WidgetsBindingObserver {
     StackTrace? stack,
     String? previousLog,
     String exitInfo = '',
+    String javaTrace = '',
   }) async {
     final b = StringBuffer()
       ..writeln('Schulportal – Fehlerbericht')
@@ -275,6 +304,12 @@ class CrashReporter with WidgetsBindingObserver {
         ..writeln()
         ..writeln('--- Warum Android die App zuletzt beendet hat ---')
         ..writeln(exitInfo);
+    }
+    if (javaTrace.isNotEmpty) {
+      b
+        ..writeln()
+        ..writeln('--- Java-Absturzspur ---')
+        ..writeln(javaTrace);
     }
     b
       ..writeln()
