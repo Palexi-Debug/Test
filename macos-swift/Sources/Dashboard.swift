@@ -74,6 +74,8 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var w: Int
     var h: Int
     var visible: Bool
+    /// Feste Position je Spaltenzahl ("4" -> [x, y]); nil = automatisch einsortieren
+    var pos: [String: [Int]]? = nil
     var id: String { kind.rawValue }
 }
 
@@ -205,11 +207,40 @@ final class DashboardLayout: ObservableObject {
         tiles.insert(item, at: from < to ? idx + 1 : idx)
     }
 
-    /// Setzt die sichtbaren Kacheln in ein Raster mit `cols` Spalten
-    /// (jede Kachel kommt dorthin, wo sie am höchsten sitzen kann).
+    private static func overlaps(_ a: PlacedTile, x: Int, y: Int, w: Int, h: Int) -> Bool {
+        a.x < x + w && x < a.x + a.w && a.y < y + h && y < a.y + a.h
+    }
+
+    static func rectFree(_ items: [PlacedTile], ignoring id: String?, x: Int, y: Int, w: Int, h: Int) -> Bool {
+        for it in items where it.id != id {
+            if overlaps(it, x: x, y: y, w: w, h: h) { return false }
+        }
+        return true
+    }
+
+    /// Nächster freier Platz zur Wunschposition (für das Ablegen beim Verschieben).
+    static func nearestFree(_ items: [PlacedTile], ignoring id: String?, cols: Int,
+                            w: Int, h: Int, x: Int, y: Int) -> (x: Int, y: Int) {
+        let bottom = (items.map { $0.y + $0.h }.max() ?? 0) + h + 1
+        var best: (x: Int, y: Int)?
+        var bestD = Int.max
+        for yy in 0..<bottom {
+            for xx in 0...max(cols - w, 0) where rectFree(items, ignoring: id, x: xx, y: yy, w: w, h: h) {
+                let d = (xx - x) * (xx - x) + (yy - y) * (yy - y)
+                if d < bestD {
+                    bestD = d
+                    best = (x: xx, y: yy)
+                }
+            }
+        }
+        return best ?? (x: 0, y: bottom)
+    }
+
+    /// Setzt die sichtbaren Kacheln in ein Raster mit `cols` Spalten. Kacheln mit gespeicherter
+    /// Position bleiben dort, alle anderen kommen auf den ersten freien Platz.
     func place(cols: Int, resizing: (id: String, w: Int, h: Int)? = nil) -> (items: [PlacedTile], rows: Int) {
-        var heights = Array(repeating: 0, count: cols)
         var out: [PlacedTile] = []
+        var auto: [(cfg: TileConfig, w: Int, h: Int)] = []
         for t in tiles where t.visible {
             var tw = t.w
             var th = t.h
@@ -219,61 +250,71 @@ final class DashboardLayout: ObservableObject {
             }
             let w = min(max(tw, 1), cols)
             let h = max(th, 1)
-            var bestX = 0
-            var bestY = Int.max
-            for x in 0...(cols - w) {
-                let y = heights[x..<(x + w)].max() ?? 0
-                if y < bestY {
-                    bestY = y
-                    bestX = x
+            if let p = t.pos?["\(cols)"], p.count == 2 {
+                let x = min(max(p[0], 0), cols - w)
+                let y = max(p[1], 0)
+                if Self.rectFree(out, ignoring: nil, x: x, y: y, w: w, h: h) {
+                    out.append(PlacedTile(cfg: t, x: x, y: y, w: w, h: h))
+                    continue
                 }
             }
-            for i in bestX..<(bestX + w) { heights[i] = bestY + h }
-            out.append(PlacedTile(cfg: t, x: bestX, y: bestY, w: w, h: h))
+            auto.append((cfg: t, w: w, h: h))
         }
-        return (out, heights.max() ?? 0)
+        for a in auto {
+            var placed = false
+            var y = 0
+            while !placed {
+                for x in 0...(cols - a.w) where Self.rectFree(out, ignoring: nil, x: x, y: y, w: a.w, h: a.h) {
+                    out.append(PlacedTile(cfg: a.cfg, x: x, y: y, w: a.w, h: a.h))
+                    placed = true
+                    break
+                }
+                y += 1
+            }
+        }
+        return (out, out.map { $0.y + $0.h }.max() ?? 0)
+    }
+
+    /// Merkt sich die aktuelle Anordnung für diese Spaltenzahl, damit sich beim Bearbeiten
+    /// nichts mehr von allein verschiebt.
+    func freeze(_ items: [PlacedTile], cols: Int) {
+        var t = tiles
+        for it in items {
+            guard let i = t.firstIndex(where: { $0.id == it.id }) else { continue }
+            var p = t[i].pos ?? [:]
+            p["\(cols)"] = [it.x, it.y]
+            t[i].pos = p
+        }
+        tiles = t
+    }
+
+    func setPosition(_ id: String, cols: Int, x: Int, y: Int) {
+        guard let i = tiles.firstIndex(where: { $0.id == id }) else { return }
+        var p = tiles[i].pos ?? [:]
+        p["\(cols)"] = [x, y]
+        tiles[i].pos = p
     }
 }
 
-// MARK: - Ziehen und Ablegen
+// MARK: - Verschieben per Geste
 
-@MainActor
-struct TileDrop: DropDelegate {
-    let target: String
-    @Binding var dragging: String?
-    let layout: DashboardLayout
-
-    func dropEntered(info: DropInfo) {
-        if let d = dragging, d != target { layout.move(d, before: target) }
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        dragging = nil
-        return true
-    }
-}
-
-struct EditDrag: ViewModifier {
+struct MoveGesture: ViewModifier {
     let active: Bool
-    let id: String
-    @Binding var dragging: String?
-    let layout: DashboardLayout
+    let onMove: (CGSize) -> Void
+    let onEnd: (CGSize?) -> Void
 
     func body(content: Content) -> some View {
-        if active {
-            content
-                .onDrag {
-                    dragging = id
-                    return NSItemProvider(object: id as NSString)
-                }
-                .onDrop(of: [UTType.text], delegate: TileDrop(target: id, dragging: $dragging, layout: layout))
-        } else {
-            content
+        content.overlay {
+            if active {
+                Color.clear.contentShape(Rectangle()).gesture(drag)
+            }
         }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .onChanged { v in onMove(v.translation) }
+            .onEnded { v in onEnd(v.translation) }
     }
 }
 
@@ -283,10 +324,16 @@ struct DashboardView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var layout: DashboardLayout
     @EnvironmentObject var ap: Appearance
-    @State private var dragging: String?
+    @State private var moving: MoveState?
     @State private var resize: ResizeState?
     @State private var showCustomize = false
     @State private var editTile: TileKind?
+
+    struct MoveState {
+        var id: String
+        var dx: CGFloat
+        var dy: CGFloat
+    }
 
     struct ResizeState {
         var id: String
@@ -339,21 +386,26 @@ struct DashboardView: View {
                 let placed = layout.place(cols: cols, resizing: ov)
                 let innerW = max(geo.size.width - 2 * pad, 200)
                 let unitW = max((innerW - gap * CGFloat(cols - 1)) / CGFloat(cols), 20)
-                let rows = max(placed.rows, 1)
+                let rows = max(placed.rows, 1) + (layout.editing ? 2 : 0)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         header
                         if layout.editing {
-                            Text("Bearbeiten: Kacheln ziehen oder mit den Pfeilen verschieben, über den Stift Name, Farbe und Größe ändern, an der Ecke unten rechts in Breite und Höhe ziehen.")
+                            Text("Bearbeiten: Kacheln frei ziehen (nichts rutscht von allein), über den Stift Name, Farbe und Größe ändern, grüne Ecke unten rechts ziehen: Größe ändern.")
                                 .font(.footnote).foregroundColor(.secondary).padding(.horizontal, 4)
                         }
                         ZStack(alignment: .topLeading) {
+                            if layout.editing { gridCells(cols: cols, rows: rows, unitW: unitW) }
                             ForEach(placed.items) { p in
-                                tile(p, unitW: unitW, cols: cols)
+                                tile(p, unitW: unitW, cols: cols, items: placed.items)
                                     .frame(width: size(w: p.w, h: p.h, unitW: unitW).width,
                                            height: size(w: p.w, h: p.h, unitW: unitW).height)
-                                    .offset(x: CGFloat(p.x) * (unitW + gap), y: CGFloat(p.y) * (rowH + gap))
-                                    .zIndex(resize?.id == p.id || dragging == p.id ? 1 : 0)
+                                    .offset(x: CGFloat(p.x) * (unitW + gap) + (moving?.id == p.id ? (moving?.dx ?? 0) : 0),
+                                            y: CGFloat(p.y) * (rowH + gap) + (moving?.id == p.id ? (moving?.dy ?? 0) : 0))
+                                    .zIndex(resize?.id == p.id || moving?.id == p.id ? 1 : 0)
+                            }
+                            if let m = moving, let p = placed.items.first(where: { $0.id == m.id }) {
+                                ghost(p, m, unitW: unitW, cols: cols, items: placed.items)
                             }
                         }
                         .frame(width: innerW,
@@ -390,10 +442,24 @@ struct DashboardView: View {
     // MARK: Kachel mit Bearbeiten-Elementen
 
     @ViewBuilder
-    private func tile(_ p: PlacedTile, unitW: CGFloat, cols: Int) -> some View {
+    private func tile(_ p: PlacedTile, unitW: CGFloat, cols: Int, items: [PlacedTile]) -> some View {
         let editing = layout.editing
         let r = layout.cornerRadius
         TileCard(kind: p.cfg.kind, title: layout.title(p.cfg.kind), tint: layout.tint(p.cfg.kind), radius: r)
+            .modifier(MoveGesture(
+                active: editing,
+                onMove: { t in
+                    if moving == nil { layout.freeze(items, cols: cols) }
+                    moving = MoveState(id: p.id, dx: t.width, dy: t.height)
+                },
+                onEnd: { t in
+                    if let t {
+                        let target = dropTarget(p, MoveState(id: p.id, dx: t.width, dy: t.height),
+                                                unitW: unitW, cols: cols, items: items)
+                        layout.setPosition(p.id, cols: cols, x: target.x, y: target.y)
+                    }
+                    moving = nil
+                }))
             .overlay {
                 if editing {
                     RoundedRectangle(cornerRadius: r, style: .continuous)
@@ -405,7 +471,7 @@ struct DashboardView: View {
                 if editing { controls(p) }
             }
             .overlay(alignment: .bottomTrailing) {
-                if editing { resizeHandle(p, unitW: unitW, cols: cols) }
+                if editing { resizeHandle(p, unitW: unitW, cols: cols, items: items) }
             }
             .overlay {
                 if let rs = resize, rs.id == p.id {
@@ -417,18 +483,46 @@ struct DashboardView: View {
                         .allowsHitTesting(false)
                 }
             }
-            .modifier(EditDrag(active: editing, id: p.id, dragging: $dragging, layout: layout))
+    }
+
+    // MARK: Verschieben
+
+    private func dropTarget(_ p: PlacedTile, _ m: MoveState, unitW: CGFloat, cols: Int,
+                            items: [PlacedTile]) -> (x: Int, y: Int) {
+        let cx = min(max(p.x + Int((m.dx / (unitW + gap)).rounded()), 0), max(cols - p.w, 0))
+        let cy = max(p.y + Int((m.dy / (rowH + gap)).rounded()), 0)
+        return DashboardLayout.nearestFree(items, ignoring: p.id, cols: cols, w: p.w, h: p.h, x: cx, y: cy)
+    }
+
+    private func ghost(_ p: PlacedTile, _ m: MoveState, unitW: CGFloat, cols: Int,
+                       items: [PlacedTile]) -> some View {
+        let t = dropTarget(p, m, unitW: unitW, cols: cols, items: items)
+        let sz = size(w: p.w, h: p.h, unitW: unitW)
+        let r = layout.cornerRadius
+        return RoundedRectangle(cornerRadius: r, style: .continuous)
+            .strokeBorder(Color.green, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            .background(RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.green.opacity(0.12)))
+            .frame(width: sz.width, height: sz.height)
+            .offset(x: CGFloat(t.x) * (unitW + gap), y: CGFloat(t.y) * (rowH + gap))
+            .allowsHitTesting(false)
+    }
+
+    private func gridCells(cols: Int, rows: Int, unitW: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<(cols * rows), id: \.self) { i in
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.secondary.opacity(0.08))
+                    .frame(width: unitW, height: rowH)
+                    .offset(x: CGFloat(i % cols) * (unitW + gap), y: CGFloat(i / cols) * (rowH + gap))
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     private func controls(_ p: PlacedTile) -> some View {
         HStack(spacing: 6) {
             Button { editTile = p.cfg.kind } label: { Image(systemName: "pencil") }
                 .help("Name, Farbe und Größe")
-            Divider().frame(height: 12)
-            Button { layout.shift(p.id, by: -1) } label: { Image(systemName: "chevron.left") }
-                .help("Nach vorn")
-            Button { layout.shift(p.id, by: 1) } label: { Image(systemName: "chevron.right") }
-                .help("Nach hinten")
             Divider().frame(height: 12)
             Text("B").font(.caption2.bold())
             Button { layout.setSpan(p.id, w: p.cfg.w - 1, h: p.cfg.h) } label: { Image(systemName: "minus") }
@@ -450,29 +544,40 @@ struct DashboardView: View {
         .padding(6)
     }
 
-    private func resizeHandle(_ p: PlacedTile, unitW: CGFloat, cols: Int) -> some View {
-        Image(systemName: "arrow.up.left.and.arrow.down.right")
-            .font(.caption.bold())
-            .foregroundColor(.white)
-            .padding(7)
-            .background(Circle().fill(Color.green))
-            .padding(6)
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 2, coordinateSpace: .global)
-                    .onChanged { v in
-                        let st = resize ?? ResizeState(id: p.id, startW: p.w, startH: p.h, w: p.w, h: p.h)
-                        let dw = Int((v.translation.width / (unitW + gap)).rounded())
-                        let dh = Int((v.translation.height / (rowH + gap)).rounded())
-                        resize = ResizeState(id: st.id, startW: st.startW, startH: st.startH,
-                                             w: min(max(st.startW + dw, 1), cols),
-                                             h: min(max(st.startH + dh, 1), 4))
-                    }
-                    .onEnded { _ in
-                        if let rs = resize { layout.setSpan(rs.id, w: rs.w, h: rs.h) }
-                        resize = nil
-                    }
-            )
-            .help("Größe ziehen")
+    private func resizeHandle(_ p: PlacedTile, unitW: CGFloat, cols: Int, items: [PlacedTile]) -> some View {
+        ZStack(alignment: .bottomTrailing) {
+            Color.clear
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.footnote.bold())
+                .foregroundColor(.white)
+                .padding(10)
+                .background(Circle().fill(Color.green))
+                .padding(8)
+        }
+        .frame(width: 72, height: 72)
+        .contentShape(Rectangle())
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { v in
+                    if resize == nil { layout.freeze(items, cols: cols) }
+                    let st = resize ?? ResizeState(id: p.id, startW: p.w, startH: p.h, w: p.w, h: p.h)
+                    let dw = Int((v.translation.width / (unitW + gap)).rounded())
+                    let dh = Int((v.translation.height / (rowH + gap)).rounded())
+                    var w = min(max(st.startW + dw, 1), max(cols - p.x, 1))
+                    var h = min(max(st.startH + dh, 1), 4)
+                    // nicht über andere Kacheln hinaus vergrößern
+                    while w > st.startW,
+                          !DashboardLayout.rectFree(items, ignoring: p.id, x: p.x, y: p.y, w: w, h: st.startH) { w -= 1 }
+                    while h > st.startH,
+                          !DashboardLayout.rectFree(items, ignoring: p.id, x: p.x, y: p.y, w: w, h: h) { h -= 1 }
+                    resize = ResizeState(id: st.id, startW: st.startW, startH: st.startH, w: w, h: h)
+                }
+                .onEnded { _ in
+                    if let rs = resize { layout.setSpan(rs.id, w: rs.w, h: rs.h) }
+                    resize = nil
+                }
+        )
+        .help("Größe ziehen")
     }
 
     private var hiddenTiles: some View {
@@ -539,8 +644,6 @@ struct TileEditSheet: View {
                 }
                 Section {
                     Toggle("Sichtbar", isOn: visibleBinding)
-                    Button("Nach vorn schieben") { layout.shift(kind.rawValue, by: -1) }
-                    Button("Nach hinten schieben") { layout.shift(kind.rawValue, by: 1) }
                 }
             }
             .navigationTitle(layout.title(kind))

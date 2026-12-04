@@ -96,6 +96,7 @@ final class AppModel: ObservableObject {
     func logout() {
         Keychain.delete()
         Cache.clear()
+        WidgetSync.clear()
         Task { await Reminders.clear() }
         creds = nil
         snapshot = Snapshot()
@@ -159,6 +160,7 @@ final class AppModel: ObservableObject {
         } catch { problems.append("Hausaufgaben: \(error.localizedDescription)") }
 
         Cache.save(snapshot)
+        WidgetSync.push(snapshot)
         message = problems.isEmpty ? nil : problems.joined(separator: "\n")
         await Reminders.apply(snapshot)
     }

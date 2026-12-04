@@ -5,22 +5,88 @@ import UniformTypeIdentifiers
 // MARK: - Stundenplan
 
 struct TimetableView: View {
+    enum Mode: String { case week, day }
+
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var ap: Appearance
     @State private var useOwn = true
     @State private var info: String?
+    @State private var mode: Mode = .week
+    @State private var day = min(max(Calendar.current.component(.weekday, from: Date()) + 5, 0) % 7, 4)
+    @State private var picked: PickedLesson?
 
     private var tt: Timetable? { model.snapshot.timetable }
     private var subs: [Substitution] { ap.subsInPlan ? model.snapshot.substitutions : [] }
+
+    private func dayStrip(_ t: Timetable, _ count: Int) -> some View {
+        let monday = PlanLogic.monday(t)
+        return HStack(spacing: 8) {
+            ForEach(0..<count, id: \.self) { d in
+                let date = Calendar.current.date(byAdding: .day, value: d, to: monday) ?? monday
+                let sel = d == min(day, count - 1)
+                let today = d == PlanLogic.todayIndex
+                Button { day = d } label: {
+                    VStack(spacing: 2) {
+                        Text(dayNames[d]).font(.caption.bold())
+                        Text("\(Calendar.current.component(.day, from: date))").font(.title3.bold())
+                        Circle().fill(today ? (sel ? Color.white : Color.accentColor) : Color.clear)
+                            .frame(width: 5, height: 5)
+                    }
+                    .foregroundColor(sel ? .white : .primary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(sel ? Color.accentColor : Color.gray.opacity(0.12)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .frame(maxWidth: 900)
+    }
+
+    private func keyShortcuts(_ count: Int) -> some View {
+        HStack {
+            Button("") { day = max(min(day, count - 1) - 1, 0) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { day = min(day + 1, count - 1) }.keyboardShortcut(.rightArrow, modifiers: [])
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .allowsHitTesting(false)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             StatusBanner(date: model.snapshot.timetableAt)
             if let t = tt {
-                ScrollView([.horizontal, .vertical]) {
-                    WeekGrid(t: t, subs: subs, own: useOwn && t.own != nil, flat: false,
-                             colWidth: 230, showNow: true, dim: ap.dimCancelled)
+                let own = useOwn && t.own != nil
+                let count = PlanLogic.dayCount(t, own: own)
+                if mode == .week {
+                    GeometryReader { geo in
+                        let days = Array(0..<count)
+                        let minutes = TimeGrid(t: t, subs: subs, own: own, days: days).minutes
+                        // Raster füllt die Fensterhöhe; bei kleinem Fenster wird gescrollt
+                        let fit = (geo.size.height - 90) / CGFloat(max(minutes, 1))
+                        let scale = min(max(fit, 1.0), 3.0)
+                        ScrollView {
+                            TimeGrid(t: t, subs: subs, own: own, days: days, scale: scale,
+                                     dim: ap.dimCancelled, showDayHeaders: true) { l, d in
+                                picked = PickedLesson(l: l, day: d)
+                            }
+                            .padding(16)
+                        }
+                    }
+                } else {
+                    dayStrip(t, count)
+                    keyShortcuts(count)
+                    ScrollView {
+                        TimeGrid(t: t, subs: subs, own: own, days: [min(day, count - 1)], scale: 1.7,
+                                 dim: ap.dimCancelled) { l, d in
+                            picked = PickedLesson(l: l, day: d)
+                        }
+                        .frame(maxWidth: 800)
                         .padding(16)
+                        .frame(maxWidth: .infinity)
+                    }
                 }
                 if let i = info {
                     Text(i).font(.footnote).foregroundColor(.secondary).padding(.bottom, 8)
@@ -35,8 +101,29 @@ struct TimetableView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(GlassBackdrop())
         .navigationTitle(tt.map { $0.weekBadge.isEmpty ? "Stundenplan" : "Stundenplan · \($0.weekBadge)" } ?? "Stundenplan")
+        .sheet(item: $picked) { p in
+            if let t = tt {
+                VStack(spacing: 0) {
+                    LessonDetail(p: p, t: t, st: PlanLogic.state(p.l, dayIndex: p.day, t, subs))
+                    HStack {
+                        Spacer()
+                        Button("Fertig") { picked = nil }.keyboardShortcut(.defaultAction)
+                    }
+                    .padding([.horizontal, .bottom], 20)
+                }
+                .frame(width: 400)
+            }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                if tt != nil {
+                    Picker("Ansicht", selection: $mode) {
+                        Text("Woche").tag(Mode.week)
+                        Text("Tag").tag(Mode.day)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 140)
+                }
                 if tt?.own != nil {
                     Picker("Plan", selection: $useOwn) {
                         Text("Mein Plan").tag(true)

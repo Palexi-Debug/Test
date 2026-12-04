@@ -41,3 +41,9 @@ Datei `Schulportal-macOS-buildN.zip`. Ad-hoc signiert, universal (arm64 + x86_64
 - Größe ziehen: Kachel folgt live dem Finger/der Maus, andere Kacheln ordnen sich neu (`place(cols:resizing:)`), Chip mit Größe (z. B. 3 × 2).
 - Begrüßung (Guten Morgen/Tag/Abend) plus Datum statt nur Datum. Kein Benutzername, weil `AppModel` keinen hat.
 - Risiko beim Build: `Dashboard.swift` komplett neu zusammengesetzt (Sheets mit NavigationStack/Form, Bindings auf `layout`).
+
+## Stand 2026-12-04: Feste Kachel-Positionen, Resize-Griff, Stundenplan, Widget (ungebaut, ungetestet)
+- Startseite wie auf iOS: gespeicherte Positionen je Spaltenzahl, nichts verschiebt sich von allein, Kacheln frei ziehen (Platzhalter zeigt Ziel), Resize-Griff mit 72×72 pt Trefferfläche, Stift-Knopf für Name/Farbe/Größe.
+- Stundenplan: neues Zeitraster (`Timetable.swift`, gleiche Bausteine wie iOS) mit Woche/Tag-Umschalter, Raster füllt die Fensterhöhe, Pfeiltasten wechseln den Tag, Detail-Sheet, Hover-Effekt. Bild-Export weiter über `WeekGrid`.
+- Widget (neu): `Widget/ScheduleWidget.swift` (klein/mittel/groß), `Shared/SharedFeed.swift`, `Sources/WidgetSync.swift`; `project.yml` Target `ScheduleWidget` (Sandbox + App-Gruppe `group.de.palexi.schulportal`), Haupt-App bekommt dieselbe App-Gruppe. `Store.swift` ruft `WidgetSync.push/clear`.
+- Unsicher: ad-hoc signierte Apps bekommen auf macOS evtl. keinen App-Gruppen-Ordner, dann zeigt das Widget "App neu starten". Widget erscheint nach dem Start der App in der Widget-Galerie (Rechtsklick auf Desktop > Widgets bearbeiten).

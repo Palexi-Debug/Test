@@ -13,8 +13,15 @@ targets:
     platform: macOS
     sources:
       - Sources
+      - Shared
     dependencies:
       - package: SwiftSoup
+      - target: ScheduleWidget
+    entitlements:
+      path: Schulportal.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.de.palexi.schulportal
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.palexi.schulportal
@@ -26,6 +33,36 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Schulportal
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
         INFOPLIST_KEY_NSHumanReadableCopyright: "Inoffizieller Client, GPLv3 (basiert auf Lanis Mobile)"
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGNING_REQUIRED: NO
+  ScheduleWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - Widget
+      - Shared
+    entitlements:
+      path: WidgetConfig/ScheduleWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - group.de.palexi.schulportal
+    info:
+      path: WidgetConfig/Info.plist
+      properties:
+        CFBundleDisplayName: Stundenplan
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.palexi.schulportal.widget
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
         ENABLE_HARDENED_RUNTIME: NO
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
