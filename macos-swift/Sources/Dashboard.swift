@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import UniformTypeIdentifiers
 
 // MARK: - Kacheln und Layout
@@ -342,6 +343,10 @@ struct DashboardView: View {
     @EnvironmentObject var ap: Appearance
     @State private var moving: MoveState?
     @State private var resize: ResizeState?
+    /// Vollbild: Spaltenzahl einfrieren, damit die Kacheln nur größer werden und nicht umspringen.
+    @State private var frozenCols: Int?
+    @State private var lastCols = 4
+    @State private var widthScale: CGFloat = 1
     @State private var showCustomize = false
     @State private var editTile: TileKind?
 
@@ -361,12 +366,23 @@ struct DashboardView: View {
 
     private let gap: CGFloat = 14
     private let pad: CGFloat = 16
-    private var rowH: CGFloat { layout.rowHeight }
+    private var rowH: CGFloat { layout.rowHeight * widthScale }
 
     private func columns(_ width: CGFloat) -> Int {
         if layout.columnsMode > 0 { return min(layout.columnsMode, 7) }
+        if let f = frozenCols { return min(max(f, 2), 7) }
         let n = Int((width - 2 * pad + gap) / (200 + gap))
         return min(max(n, 2), 7)
+    }
+
+    /// Merkt sich Spaltenzahl und Zeilen-Skalierung der aktuellen Fensterbreite.
+    private func track(_ width: CGFloat) {
+        let cols = columns(width)
+        if frozenCols == nil { lastCols = cols }
+        let innerW = max(width - 2 * pad, 200)
+        let unitW = max((innerW - gap * CGFloat(cols - 1)) / CGFloat(cols), 20)
+        let s = min(max(unitW / 230, 1), 1.45)
+        if abs(s - widthScale) > 0.001 { widthScale = s }
     }
 
     private func size(w: Int, h: Int, unitW: CGFloat) -> CGSize {
@@ -433,6 +449,8 @@ struct DashboardView: View {
                     }
                     .padding(pad)
                 }
+                .onAppear { track(geo.size.width) }
+                .onChange(of: geo.size.width) { w in track(w) }
             }
         }
         .animation(ap.layoutAnimation, value: layout.tiles)
@@ -440,6 +458,12 @@ struct DashboardView: View {
         .animation(ap.layoutAnimation, value: resize?.h ?? 0)
         .animation(ap.layoutAnimation, value: layout.columnsMode)
         .animation(ap.layoutAnimation, value: layout.rowSize)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { _ in
+            frozenCols = lastCols
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+            frozenCols = nil
+        }
         .background(GlassBackdrop())
         .sheet(item: $editTile) { k in TileEditSheet(kind: k).environmentObject(layout).glassSheet() }
         .sheet(isPresented: $showCustomize) { DashboardCustomizeSheet().environmentObject(layout) }

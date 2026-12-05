@@ -319,9 +319,12 @@ struct SubstitutionsView: View {
                     if query.isEmpty {
                         ForEach(infos.filter { !$0.info.values.isEmpty }, id: \.info.id) { item in
                             VStack(alignment: .leading, spacing: 4) {
-                                Label(current == Self.all ? "\(label(item.date)): \(item.info.header)" : item.info.header,
-                                      systemImage: "info.circle.fill")
-                                    .font(.subheadline.bold()).foregroundColor(.accentColor)
+                                let general = item.info.header.lowercased() == "allgemein"
+                                let title = general ? label(item.date) : (current == Self.all ? "\(label(item.date)): \(item.info.header)" : item.info.header)
+                                if !general || current == Self.all {
+                                    Label(title, systemImage: "info.circle.fill")
+                                        .font(.subheadline.bold()).foregroundColor(.accentColor)
+                                }
                                 ForEach(item.info.values, id: \.self) { Text($0).font(.callout) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
