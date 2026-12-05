@@ -14,7 +14,16 @@ struct GlassCard: ViewModifier {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             // Echtes, getöntes Liquid Glass
-            content.glassEffect(tint.map { Glass.regular.tint($0.opacity(0.45)) } ?? Glass.regular, in: shape)
+            content
+                .glassEffect(tint.map { Glass.regular.tint($0.opacity(0.45)) } ?? Glass.regular.tint(Color.primary.opacity(0.05)), in: shape)
+                .overlay(
+                    shape.strokeBorder(
+                        LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.06), .white.opacity(0.28)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 0.9)
+                    .allowsHitTesting(false)
+                )
+                .shadow(color: .black.opacity(0.14), radius: 12, x: 0, y: 5)
         } else {
             fallback(content, shape)
         }
@@ -107,13 +116,17 @@ extension View {
 
 /// Farbiger Hintergrund, damit das Glas etwas zum Durchscheinen hat.
 struct GlassBackdrop: View {
+    @AppStorage("ap.backdrop") private var on = false
+
     var body: some View {
         ZStack {
             Color(.systemBackground)
-            RadialGradient(colors: [Color.accentColor.opacity(0.50), .clear], center: UnitPoint(x: 0.05, y: 0.0), startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Color.purple.opacity(0.40), .clear], center: UnitPoint(x: 0.98, y: 0.25), startRadius: 0, endRadius: 600)
-            RadialGradient(colors: [Color.teal.opacity(0.38), .clear], center: UnitPoint(x: 0.15, y: 1.0), startRadius: 0, endRadius: 600)
-            RadialGradient(colors: [Color.orange.opacity(0.30), .clear], center: UnitPoint(x: 0.95, y: 0.95), startRadius: 0, endRadius: 520)
+            if on {
+                RadialGradient(colors: [Color.accentColor.opacity(0.50), .clear], center: UnitPoint(x: 0.05, y: 0.0), startRadius: 0, endRadius: 560)
+                RadialGradient(colors: [Color.purple.opacity(0.40), .clear], center: UnitPoint(x: 0.98, y: 0.25), startRadius: 0, endRadius: 600)
+                RadialGradient(colors: [Color.teal.opacity(0.38), .clear], center: UnitPoint(x: 0.15, y: 1.0), startRadius: 0, endRadius: 600)
+                RadialGradient(colors: [Color.orange.opacity(0.30), .clear], center: UnitPoint(x: 0.95, y: 0.95), startRadius: 0, endRadius: 520)
+            }
         }
         .ignoresSafeArea()
     }
@@ -332,6 +345,7 @@ struct SubstitutionsView: View {
 // MARK: - Einstellungen
 
 struct SettingsView: View {
+    @AppStorage("ap.backdrop") private var backdropOn = false
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var lock: AppLock
     @EnvironmentObject var ap: Appearance
@@ -354,6 +368,7 @@ struct SettingsView: View {
                     Picker("Erscheinungsbild", selection: $ap.mode) {
                         ForEach(ThemeMode.allCases) { Text($0.rawValue).tag($0) }
                     }
+                    Toggle("Farbverlauf im Hintergrund", isOn: $backdropOn)
                     Picker("Animationen", selection: $ap.anim) {
                         ForEach(AnimLevel.allCases) { Text($0.rawValue).tag($0) }
                     }

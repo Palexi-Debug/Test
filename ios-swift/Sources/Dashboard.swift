@@ -709,6 +709,7 @@ struct TileEditSheet: View {
 // MARK: - Startseite anpassen
 
 struct DashboardCustomizeSheet: View {
+    @AppStorage("ap.backdrop") private var backdropOn = false
     @EnvironmentObject var layout: DashboardLayout
     @Environment(\.dismiss) private var dismiss
 
@@ -740,6 +741,7 @@ struct DashboardCustomizeSheet: View {
                     }
                     .pickerStyle(.segmented)
                     Toggle("Begrüßung anzeigen", isOn: $layout.greeting)
+                    Toggle("Farbverlauf im Hintergrund", isOn: $backdropOn)
                 }
                 Section {
                     Button("Alles zurücksetzen", role: .destructive) { layout.resetAll() }
