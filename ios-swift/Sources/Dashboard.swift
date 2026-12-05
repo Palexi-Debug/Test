@@ -417,7 +417,7 @@ struct DashboardView: View {
                             Text("Bearbeiten: Kachel kurz gedrückt halten und ziehen: frei verschieben oder auf eine andere Kachel legen, um beide zu tauschen (nichts rutscht von allein). Regler-Symbol: Name, Farbe, Größe. Grüne Ecke unten rechts ziehen: Größe ändern.")
                                 .font(.footnote).foregroundColor(.secondary).padding(.horizontal, 4)
                         }
-                        GlassContainer(spacing: 24) {
+                        Group {
                         ZStack(alignment: .topLeading) {
                             if layout.editing { gridCells(cols: cols, rows: rows, unitW: unitW) }
                             ForEach(placed.items) { p in
