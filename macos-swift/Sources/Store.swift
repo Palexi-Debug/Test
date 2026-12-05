@@ -155,7 +155,9 @@ final class AppModel: ObservableObject {
         } catch { problems.append("Lerngruppen: \(error.localizedDescription)") }
 
         do {
-            snapshot.homework = try LearnParsers.homework(html: try await client.lessonsHTML())
+            let lhtml = try await client.lessonsHTML()
+            snapshot.homework = try LearnParsers.homework(html: lhtml)
+            snapshot.attendance = LearnParsers.attendance(html: lhtml)
             snapshot.learnAt = Date()
         } catch { problems.append("Hausaufgaben: \(error.localizedDescription)") }
 
@@ -178,7 +180,12 @@ final class AppModel: ObservableObject {
 
     private func loadSubstitutions(_ c: Credentials, retry: Bool = true) async throws -> [Substitution] {
         let shell = try await client.substitutionsHTML()
+        if shell.contains("Fehler - Schulportal Hessen - ") {
+            if retry { try await client.login(c); return try await loadSubstitutions(c, retry: false) }
+            throw PortalError.parse("Anmeldung abgelaufen")
+        }
         let dates = Parsers.substitutionDates(shell: shell)
+        if dates.isEmpty { return Parsers.substitutionsNonAJAX(shell: shell) }
         var all: [Substitution] = []
         var bodies: [(String, String)] = []
         for d in dates { bodies.append((d, try await client.substitutionsDay(d))) }

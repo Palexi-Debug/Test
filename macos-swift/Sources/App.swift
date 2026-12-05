@@ -131,11 +131,7 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
-                ForEach(AppSection.allCases) { s in
-                    Label(s.title, systemImage: s.icon).tag(s)
-                }
-            }
+            GlassSidebar(selection: $selection)
             .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 260)
         } detail: {
             switch selection ?? .today {

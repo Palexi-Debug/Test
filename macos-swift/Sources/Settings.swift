@@ -7,6 +7,7 @@ struct SettingsView: View {
     @EnvironmentObject var ap: Appearance
     @EnvironmentObject var layout: DashboardLayout
     @State private var lockError: String?
+    @AppStorage("ap.backdrop") private var backdrop = false
 
     var body: some View {
         Form {
@@ -26,6 +27,7 @@ struct SettingsView: View {
                 Picker("Animationen", selection: $ap.anim) {
                     ForEach(AnimLevel.allCases) { Text($0.rawValue).tag($0) }
                 }
+                Toggle("Farbverlauf im Hintergrund", isOn: $backdrop)
                 Text("Die Animationen steuern das „Jetzt“-Badge und das Verschieben der Kacheln.")
                     .font(.footnote).foregroundColor(.secondary)
             }

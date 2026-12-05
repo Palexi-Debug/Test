@@ -441,7 +441,7 @@ struct DashboardView: View {
         .animation(ap.layoutAnimation, value: layout.columnsMode)
         .animation(ap.layoutAnimation, value: layout.rowSize)
         .background(GlassBackdrop())
-        .sheet(item: $editTile) { k in TileEditSheet(kind: k).environmentObject(layout) }
+        .sheet(item: $editTile) { k in TileEditSheet(kind: k).environmentObject(layout).glassSheet() }
         .sheet(isPresented: $showCustomize) { DashboardCustomizeSheet().environmentObject(layout) }
         .navigationTitle("Heute")
         .toolbar {
@@ -716,48 +716,65 @@ struct TileEditSheet: View {
 struct DashboardCustomizeSheet: View {
     @EnvironmentObject var layout: DashboardLayout
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("ap.backdrop") private var backdrop = false
+
+    private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.subheadline.bold()).foregroundColor(.secondary)
+            content()
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(cornerRadius: 16)
+    }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Raster") {
-                    Picker("Spalten", selection: $layout.columnsMode) {
-                        Text("Automatisch").tag(0)
-                        ForEach(1...7, id: \.self) { Text("\($0)").tag($0) }
-                    }
-                    Picker("Zeilenhöhe", selection: $layout.rowSize) {
-                        Text("Flach").tag(0)
-                        Text("Mittel").tag(1)
-                        Text("Hoch").tag(2)
-                    }
-                    .pickerStyle(.segmented)
-                }
-                Section("Aussehen") {
-                    Picker("Stil", selection: $layout.style) {
-                        Text("Bunt").tag(0)
-                        Text("Einfarbig").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Ecken", selection: $layout.radius) {
-                        Text("Eckig").tag(0)
-                        Text("Rund").tag(1)
-                        Text("Sehr rund").tag(2)
-                    }
-                    .pickerStyle(.segmented)
-                    Toggle("Begrüßung anzeigen", isOn: $layout.greeting)
-                }
-                Section {
-                    Button("Alles zurücksetzen", role: .destructive) { layout.resetAll() }
-                }
+        VStack(spacing: 0) {
+            HStack {
+                Text("Startseite anpassen").font(.title2.bold())
+                Spacer()
+                Button("Fertig") { dismiss() }.glassButtons(prominent: true).keyboardShortcut(.defaultAction)
             }
-            .navigationTitle("Startseite anpassen")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            ScrollView {
+                GlassContainer(spacing: 16) {
+                    VStack(spacing: 14) {
+                        group("Raster") {
+                            Picker("Spalten", selection: $layout.columnsMode) {
+                                Text("Automatisch").tag(0)
+                                ForEach(1...7, id: \.self) { Text("\($0)").tag($0) }
+                            }
+                            Picker("Zeilenhöhe", selection: $layout.rowSize) {
+                                Text("Flach").tag(0)
+                                Text("Mittel").tag(1)
+                                Text("Hoch").tag(2)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                        group("Aussehen") {
+                            Picker("Stil", selection: $layout.style) {
+                                Text("Bunt").tag(0)
+                                Text("Einfarbig").tag(1)
+                            }
+                            .pickerStyle(.segmented)
+                            Picker("Ecken", selection: $layout.radius) {
+                                Text("Eckig").tag(0)
+                                Text("Rund").tag(1)
+                                Text("Sehr rund").tag(2)
+                            }
+                            .pickerStyle(.segmented)
+                            Toggle("Begrüßung anzeigen", isOn: $layout.greeting)
+                            Toggle("Farbverlauf im Hintergrund", isOn: $backdrop)
+                        }
+                        Button("Alles zurücksetzen", role: .destructive) { layout.resetAll() }
+                            .glassButtons()
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 20)
                 }
             }
         }
-        .frame(minWidth: 380, minHeight: 480)
+        .frame(minWidth: 420, minHeight: 520)
+        .glassSheet()
     }
 }
 

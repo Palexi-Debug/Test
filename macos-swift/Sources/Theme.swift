@@ -120,7 +120,16 @@ struct GlassCard: ViewModifier {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             // Echtes, getöntes Liquid Glass
-            content.glassEffect(tint.map { Glass.regular.tint($0.opacity(0.45)) } ?? Glass.regular, in: shape)
+            content
+                .glassEffect(tint.map { Glass.regular.tint($0.opacity(0.45)) } ?? Glass.regular.tint(Color.primary.opacity(0.05)), in: shape)
+                .overlay(
+                    shape.strokeBorder(
+                        LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.06), .white.opacity(0.28)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 0.9)
+                    .allowsHitTesting(false)
+                )
+                .shadow(color: .black.opacity(0.14), radius: 12, x: 0, y: 5)
         } else {
             fallback(content, shape)
         }
@@ -206,24 +215,88 @@ extension View {
         modifier(GlassPill(tint: tint, cornerRadius: cornerRadius))
     }
 
+    @ViewBuilder
+    func glassPillIf(_ on: Bool, tint: Color? = nil, cornerRadius: CGFloat = 16) -> some View {
+        if on { glassPill(tint: tint, cornerRadius: cornerRadius) } else { self }
+    }
+
     func glassButtons(prominent: Bool = false) -> some View {
         modifier(GlassButtons(prominent: prominent))
     }
 }
 
-/// Farbiger Hintergrund, damit das Glas etwas zum Durchscheinen hat.
+/// Optionaler Farbverlauf im Hintergrund (Einstellung „Farbverlauf im Hintergrund“, Standard aus).
 struct GlassBackdrop: View {
     @EnvironmentObject var ap: Appearance
+    @AppStorage("ap.backdrop") private var on = false
 
     var body: some View {
         ZStack {
             Color(nsColor: .windowBackgroundColor)
-            RadialGradient(colors: [ap.accent.opacity(0.50), .clear], center: UnitPoint(x: 0.05, y: 0.0), startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Color.purple.opacity(0.40), .clear], center: UnitPoint(x: 0.98, y: 0.25), startRadius: 0, endRadius: 600)
-            RadialGradient(colors: [Color.teal.opacity(0.38), .clear], center: UnitPoint(x: 0.15, y: 1.0), startRadius: 0, endRadius: 600)
-            RadialGradient(colors: [Color.orange.opacity(0.30), .clear], center: UnitPoint(x: 0.95, y: 0.95), startRadius: 0, endRadius: 520)
+            if on {
+                RadialGradient(colors: [ap.accent.opacity(0.50), .clear], center: UnitPoint(x: 0.05, y: 0.0), startRadius: 0, endRadius: 560)
+                RadialGradient(colors: [Color.purple.opacity(0.40), .clear], center: UnitPoint(x: 0.98, y: 0.25), startRadius: 0, endRadius: 600)
+                RadialGradient(colors: [Color.teal.opacity(0.38), .clear], center: UnitPoint(x: 0.15, y: 1.0), startRadius: 0, endRadius: 600)
+                RadialGradient(colors: [Color.orange.opacity(0.30), .clear], center: UnitPoint(x: 0.95, y: 0.95), startRadius: 0, endRadius: 520)
+            }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// Fenster (Sheets) mit Glas-/Materialhintergrund statt flachem Grau.
+struct GlassSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 13.3, *) {
+            content.presentationBackground(.ultraThinMaterial)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func glassSheet() -> some View { modifier(GlassSheet()) }
+}
+
+/// Seitenleiste mit Glas: Eintrag ausgewählt = getöntes Liquid-Glass-Pillchen.
+struct GlassSidebar: View {
+    @Binding var selection: AppSection?
+    @EnvironmentObject var ap: Appearance
+
+    var body: some View {
+        ScrollView {
+            GlassContainer(spacing: 10) {
+                VStack(spacing: 4) {
+                    ForEach(AppSection.allCases) { s in row(s) }
+                }
+                .padding(10)
+            }
+        }
+        .background(.ultraThinMaterial)
+    }
+
+    @ViewBuilder
+    private func row(_ s: AppSection) -> some View {
+        let on = selection == s
+        let label = HStack(spacing: 10) {
+            Image(systemName: s.icon).frame(width: 22)
+            Text(s.title)
+            Spacer(minLength: 0)
+        }
+        .font(.body.weight(on ? .semibold : .regular))
+        .foregroundColor(on ? .white : .primary)
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        Button { selection = s } label: {
+            if on {
+                label.glassPill(tint: ap.accent.opacity(0.9), cornerRadius: 14)
+            } else {
+                label
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

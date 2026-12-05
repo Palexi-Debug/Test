@@ -81,10 +81,12 @@ func substitutionTint(_ s: Substitution) -> Color {
 struct SubstitutionCard: View {
     let s: Substitution
     var flat = false
+    var dateLabel: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
+                if let dateLabel { Text(dateLabel).font(.caption.bold()).foregroundColor(.secondary) }
                 Text("Std. \(s.hoursText)").font(.headline)
                 Text(s.fach.isEmpty ? s.fachAlt : s.fach)
                 Spacer()

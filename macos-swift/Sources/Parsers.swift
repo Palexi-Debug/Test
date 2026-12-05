@@ -214,4 +214,42 @@ enum Parsers {
                 hinweis: [s("Hinweis"), s("Hinweis2")].filter { !$0.isEmpty }.joined(separator: " · "))
         }
     }
+
+    /// Fallback ohne AJAX (persönlicher Plan): Tabellen #tagDD_MM_YYYY / #vtableDD_MM_YYYY direkt lesen.
+    static func substitutionsNonAJAX(shell html: String) -> [Substitution] {
+        guard let doc = try? SwiftSoup.parse(html) else { return [] }
+        var ids: [String] = []
+        for e in (try? doc.select("[id^=tag]").array()) ?? [] {
+            let id = e.id()
+            if id.range(of: "^tag\\d{2}_\\d{2}_\\d{4}$", options: .regularExpression) != nil { ids.append(id) }
+        }
+        var out: [Substitution] = []
+        for id in ids {
+            let k = String(id.dropFirst(3))
+            let date = k.replacingOccurrences(of: "_", with: ".")
+            guard let tag = try? doc.getElementById(id) else { continue }
+            let vtable = (try? doc.select("#vtable\(k)").first()) ?? (try? tag.select("table[id^=vtable]").first())
+            guard let table = vtable else { continue }
+            let heads: [String] = ((try? table.select("th").array()) ?? []).compactMap { try? $0.attr("data-field") }.filter { !$0.isEmpty }
+            guard let si = heads.firstIndex(of: "Stunde") else { continue }
+            for row in (try? table.select("tbody tr").array()) ?? [] {
+                if !((try? row.select("td[colspan]").array()) ?? []).isEmpty { continue }
+                let tds = (try? row.select("td").array()) ?? []
+                if tds.count <= si { continue }
+                func col(_ n: String) -> String {
+                    guard let i = heads.firstIndex(of: n), i < tds.count else { return "" }
+                    return text(tds[i])
+                }
+                let h = text(tds[si])
+                out.append(Substitution(
+                    date: date, hours: hours(h), hoursText: h,
+                    fach: col("Fach"), fachAlt: col("Fach_alt"),
+                    vertreter: col("Vertreter"), lehrer: col("Lehrer"),
+                    raum: col("Raum"), raumAlt: col("Raum_alt"), klasse: col("Klasse"),
+                    art: col("Art"),
+                    hinweis: [col("Hinweis"), col("Hinweis2")].filter { !$0.isEmpty }.joined(separator: " · ")))
+            }
+        }
+        return out
+    }
 }

@@ -122,6 +122,31 @@ enum LearnParsers {
         return (groups, exams.sorted { $0.date < $1.date })
     }
 
+
+    /// Tabelle „anwesend“ aus meinunterricht.php (wie liblanis student_parser.dart).
+    static func attendance(html: String) -> [CourseAttendance] {
+        guard let doc = try? SwiftSoup.parse(html),
+              let table = try? doc.getElementById("anwesend") else { return [] }
+        let head: [String] = ((try? table.select("thead tr th").array()) ?? [])
+            .map { Parsers.text($0).lowercased() }
+        var out: [CourseAttendance] = []
+        for row in (try? table.select("tbody tr").array()) ?? [] {
+            let cells = row.children().array()
+            var name = "", teacher = ""
+            var counts: [String: Int] = [:]
+            for (i, key) in head.enumerated() where i < cells.count {
+                _ = try? cells[i].select("div.hidden.hidden_encoded").remove()
+                let v = Parsers.text(cells[i])
+                if key == "kurs" { name = v; continue }
+                if key == "lehrkraft" { teacher = v; continue }
+                counts[key] = Int(v) ?? 0
+            }
+            if name.isEmpty { continue }
+            out.append(CourseAttendance(name: name, teacher: teacher, counts: counts))
+        }
+        return out
+    }
+
     static func homework(html: String) throws -> [HomeworkItem] {
         let doc = try SwiftSoup.parse(html)
         var names: [String: String] = [:]
