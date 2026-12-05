@@ -94,26 +94,11 @@ class _SubstitutionsViewState extends ConsumerState<SubstitutionsView>
             ),
             child: ListView(
               children: [
-                if (_tabController != null &&
-                    substitutionPlan.days[dayIndex].infos != null &&
+                if (substitutionPlan.days[dayIndex].infos != null &&
                     substitutionPlan.days[dayIndex].infos!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      bottom: 8.0,
-                      right: 8.0,
-                      left: 8.0,
-                    ),
-                    child: ElevatedButton(
-                      onPressed: () => showSubstitutionInformation(
-                        context,
-                        substitutionPlan.days[dayIndex].infos!,
-                      ),
-                      child: Text(
-                        AppLocalizations.of(
-                          context,
-                        ).substitutionsInformationMessage,
-                      ),
-                    ),
+                  ..._infoCards(
+                    context,
+                    substitutionPlan.days[dayIndex].infos!,
                   ),
                 MasonryView(
                   listOfItem: substitutionPlan.days[dayIndex].substitutions,
@@ -163,75 +148,82 @@ class _SubstitutionsViewState extends ConsumerState<SubstitutionsView>
     return tabs;
   }
 
-  void showSubstitutionInformation(
-    BuildContext context,
-    List<SubstitutionInfo> infos,
-  ) {
-    showRootModalBottomSheet(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (BuildContext context) {
-        return Padding(
-          padding: const EdgeInsets.only(right: 16, left: 16, bottom: 16),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              ...infos.map(
-                (info) => Column(
-                  spacing: 4.0,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      info.header,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+  /// Hinweise zum Tag (z. B. „Allgemein“) direkt über den Vertretungen anzeigen.
+  List<Widget> _infoCards(BuildContext context, List<SubstitutionInfo> infos) {
+    final shown = infos.where((i) => i.values.any((v) => v.trim().isNotEmpty));
+    return [
+      for (final info in shown)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8.0, right: 4.0, left: 4.0),
+          child: Card(
+            color: Theme.of(context).colorScheme.secondaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4.0,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSecondaryContainer,
                       ),
-                    ),
-                    SelectionArea(
-                      child: HtmlWidget(
-                        info.values.join('<br>'),
-                        renderMode: RenderMode.column,
-                        onTapUrl: (url) {
-                          openUrlModal(context, Uri.parse(url));
-                          return true;
-                        },
-                        customStylesBuilder: (element) {
-                          if (element.localName == 'a' &&
-                              element.attributes['style'] != null) {
-                            RegExp regex = RegExp(
-                              r'background-color:\s*[^;]+;',
-                            );
-                            element.attributes['style'] = element
-                                .attributes['style']!
-                                .replaceAll(regex, '');
-                          }
-                          return null;
-                        },
-                        onTapImage: (imageMetadata) {
-                          if (imageMetadata.sources.isNotEmpty) {
-                            pushOverlay(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => FullScreenImageView(
-                                  imageData: imageMetadata.sources.first.url,
-                                ),
+                      if (info.header.trim().toLowerCase() != 'allgemein') ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            info.header,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  SelectionArea(
+                    child: HtmlWidget(
+                      info.values.join('<br>'),
+                      renderMode: RenderMode.column,
+                      onTapUrl: (url) {
+                        openUrlModal(context, Uri.parse(url));
+                        return true;
+                      },
+                      customStylesBuilder: (element) {
+                        if (element.localName == 'a' &&
+                            element.attributes['style'] != null) {
+                          RegExp regex = RegExp(r'background-color:\s*[^;]+;');
+                          element.attributes['style'] = element
+                              .attributes['style']!
+                              .replaceAll(regex, '');
+                        }
+                        return null;
+                      },
+                      onTapImage: (imageMetadata) {
+                        if (imageMetadata.sources.isNotEmpty) {
+                          pushOverlay(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => FullScreenImageView(
+                                imageData: imageMetadata.sources.first.url,
                               ),
-                            );
-                          }
-                        },
-                      ),
+                            ),
+                          );
+                        }
+                      },
                     ),
-                    SizedBox(height: 8.0),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        );
-      },
-    );
+        ),
+    ];
   }
 
   @override
