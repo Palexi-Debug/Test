@@ -74,6 +74,7 @@ struct Snapshot: Codable {
     var learnAt: Date?
     var attendance: [CourseAttendance]?
     var substitutionDates: [String]?
+    var dayInfos: [String: [DayInfo]]?
 }
 
 enum PortalError: LocalizedError {
@@ -100,4 +101,11 @@ struct CourseAttendance: Codable, Hashable, Identifiable {
     var name: String
     var teacher: String
     var counts: [String: Int]     // Schlüssel klein geschrieben, z. B. "anwesend", "fehlend"
+}
+
+/// Hinweise zu einem Vertretungstag (Tabelle „infos“, z. B. abwesende Lehrer, Mitteilungen).
+struct DayInfo: Codable, Hashable, Identifiable {
+    var id: String { header }
+    var header: String
+    var values: [String]
 }

@@ -123,27 +123,88 @@ enum LearnParsers {
     }
 
 
-    /// Tabelle „anwesend“ aus meinunterricht.php (wie liblanis student_parser.dart).
-    static func attendance(html: String) -> [CourseAttendance] {
-        guard let doc = try? SwiftSoup.parse(html),
-              let table = try? doc.getElementById("anwesend") else { return [] }
-        // wie Android: nur die erste Kopfzeile, alle Zellen (th oder td)
-        let head: [String] = ((try? table.select("thead > tr").first()?.children().array()) ?? [])
-            .map { Parsers.text($0).lowercased() }
-        var out: [CourseAttendance] = []
-        for row in (try? table.select("tbody > tr").array()) ?? [] {
+    /// Zahl am Anfang eines Texts („2“, „2 Std.“), sonst 0.
+    static func leadingInt(_ s: String) -> Int {
+        let digits = s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(while: { $0.isNumber })
+        return Int(digits) ?? 0
+    }
+
+    struct AttendanceResult {
+        var courses: [CourseAttendance] = []
+        var debug = ""
+        var hasCounts: Bool { courses.contains { $0.counts.values.contains { $0 > 0 } } }
+    }
+
+    /// Tabelle „anwesend“ aus meinunterricht.php (Kurs/Lehrkraft + je eine Spalte pro Anwesenheitsart).
+    static func attendance(html: String) -> AttendanceResult {
+        var res = AttendanceResult()
+        guard let doc = try? SwiftSoup.parse(html) else { res.debug = "Seite nicht lesbar"; return res }
+        var tableOpt: Element? = (try? doc.getElementById("anwesend")) ?? nil
+        if tableOpt == nil {
+            // Notfall: irgendeine Tabelle mit Spalte „Kurs“ und „anwesend“
+            for t in (try? doc.select("table").array()) ?? [] {
+                let h = ((try? t.select("th").array()) ?? []).map { Parsers.text($0).lowercased() }
+                if h.contains("kurs") && h.contains(where: { $0.contains("anwesend") }) { tableOpt = t; break }
+            }
+        }
+        guard let table = tableOpt else {
+            res.debug = "Tabelle „anwesend“ nicht gefunden (Seite \(html.count) Zeichen)"
+            return res
+        }
+        let headRow = ((try? table.select("thead > tr").first()) ?? nil) ?? ((try? table.select("tr").first()) ?? nil)
+        let head: [String] = (headRow?.children().array() ?? []).map { Parsers.text($0).lowercased() }
+        var rows = (try? table.select("tbody > tr").array()) ?? []
+        if rows.isEmpty { rows = Array(((try? table.select("tr").array()) ?? []).dropFirst()) }
+        res.debug = "Kopf: \(head)\nZeilen: \(rows.count)"
+        for (n, row) in rows.enumerated() {
             let cells = row.children().array()
+            for c in cells { _ = try? c.select("div.hidden.hidden_encoded").remove() }
+            let texts = cells.map { Parsers.text($0) }
+            if n < 2 { res.debug += "\nZeile \(n + 1): \(texts)" }
             var name = "", teacher = ""
             var counts: [String: Int] = [:]
-            for (i, key) in head.enumerated() where i < cells.count {
-                _ = try? cells[i].select("div.hidden.hidden_encoded").remove()
-                let v = Parsers.text(cells[i])
-                if key == "kurs" { name = v; continue }
-                if key == "lehrkraft" { teacher = v; continue }
-                counts[key] = Int(v) ?? 0
+            for (i, key) in head.enumerated() where i < texts.count {
+                if key == "kurs" { name = texts[i]; continue }
+                if key == "lehrkraft" { teacher = texts[i]; continue }
+                if key.isEmpty { continue }
+                counts[key] = leadingInt(texts[i])
             }
+            if name.isEmpty { name = texts.first ?? "" }
             if name.isEmpty { continue }
-            out.append(CourseAttendance(name: name, teacher: teacher, counts: counts))
+            res.courses.append(CourseAttendance(name: name, teacher: teacher, counts: counts))
+        }
+        return res
+    }
+
+    /// Kurse („Mappen“) der Seite mit Link zur Kursseite.
+    static func courseLinks(html: String) -> [(name: String, href: String)] {
+        guard let doc = try? SwiftSoup.parse(html),
+              let mappen = (try? doc.getElementById("mappen")) ?? nil else { return [] }
+        var out: [(String, String)] = []
+        for a in (try? mappen.select("a.btn.btn-primary").array()) ?? [] {
+            let href = (try? a.attr("href")) ?? ""
+            if href.isEmpty { continue }
+            var card: Element? = a
+            var name = ""
+            for _ in 0..<6 {
+                card = card?.parent()
+                if let h2 = (try? card?.select("h2").first()) ?? nil { name = Parsers.text(h2); break }
+            }
+            out.append((name.isEmpty ? href : name, href))
+        }
+        return out
+    }
+
+    /// Anwesenheit eines Kurses von dessen Kursseite („attendanceTable“: Art → Anzahl).
+    static func courseAttendance(html: String) -> [String: Int] {
+        guard let doc = try? SwiftSoup.parse(html),
+              let sec = (try? doc.getElementById("attendanceTable")) ?? nil else { return [:] }
+        var out: [String: Int] = [:]
+        for row in (try? sec.select("table > tbody > tr").array()) ?? [] {
+            let c = row.children().array()
+            guard c.count >= 2 else { continue }
+            _ = try? row.select(".hidden_encoded").remove()
+            out[Parsers.text(c[0]).lowercased()] = leadingInt(Parsers.text(c[1]))
         }
         return out
     }
@@ -194,6 +255,12 @@ extension PortalClient {
 
     func studyGroupsHTML() async throws -> String {
         try await getFollowing("https://start.schulportal.hessen.de/lerngruppen.php")
+    }
+
+    func courseHTML(_ href: String) async throws -> String {
+        let url = href.hasPrefix("http") ? href
+            : "https://start.schulportal.hessen.de/" + (href.hasPrefix("/") ? String(href.dropFirst()) : href)
+        return try await getFollowing(url)
     }
 
     func lessonsHTML() async throws -> String {

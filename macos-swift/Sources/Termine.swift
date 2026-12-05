@@ -405,6 +405,13 @@ struct AbsencesView: View {
                         ForEach(shown) { c in courseCard(c) }
                     }
                 }
+                if !model.attDebug.isEmpty {
+                    DisclosureGroup("Diagnose") {
+                        Text(model.attDebug).font(.caption.monospaced()).foregroundColor(.secondary)
+                            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .font(.caption)
+                }
             }
             .padding(16)
             .frame(maxWidth: 1000)

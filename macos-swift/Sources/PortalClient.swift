@@ -136,10 +136,12 @@ final class PortalClient: NSObject, URLSessionTaskDelegate {
         try await send("https://start.schulportal.hessen.de/vertretungsplan.php").body
     }
 
-    func substitutionsDay(_ date: String) async throws -> String {
-        try await send(
+    func substitutionsDay(_ date: String, full: Bool = true) async throws -> String {
+        var form = ["tag": date]
+        if full { form["ganzerPlan"] = "true" }
+        return try await send(
             "https://start.schulportal.hessen.de/vertretungsplan.php?a=my", method: "POST",
-            form: ["tag": date, "ganzerPlan": "true"],
+            form: form,
             headers: ["Accept": "*/*", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors",
                       "Sec-Fetch-Site": "same-origin",
                       "Origin": "https://start.schulportal.hessen.de",

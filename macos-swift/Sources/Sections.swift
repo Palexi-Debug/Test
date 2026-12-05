@@ -264,6 +264,12 @@ struct SubstitutionsView: View {
         return model.snapshot.substitutions.filter { (cur == Self.all || $0.date == cur) && matches($0) }
     }
 
+    private var infos: [(date: String, info: DayInfo)] {
+        let cur = current
+        let ds = cur == Self.all ? dates : [cur]
+        return ds.flatMap { d in (model.snapshot.dayInfos?[d] ?? []).map { (date: d, info: $0) } }
+    }
+
     private var problem: String? {
         model.message?.components(separatedBy: "\n").first { $0.hasPrefix("Vertretungen:") }
     }
@@ -309,6 +315,19 @@ struct SubstitutionsView: View {
                             .font(.callout).foregroundColor(.orange)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                             .glassCard(tint: .orange, cornerRadius: 12)
+                    }
+                    if query.isEmpty {
+                        ForEach(infos, id: \.info.id) { item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Label(current == Self.all ? "\(label(item.date)): \(item.info.header)" : item.info.header,
+                                      systemImage: "info.circle.fill")
+                                    .font(.subheadline.bold()).foregroundColor(.accentColor)
+                                ForEach(item.info.values, id: \.self) { Text($0).font(.callout) }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .glassCard(tint: .accentColor, cornerRadius: 14)
+                        }
                     }
                     if shown.isEmpty {
                         Text(model.loading ? "Lade …"
