@@ -82,9 +82,30 @@ final class PortalClient: NSObject, URLSessionTaskDelegate {
                 cookies[c.name] = c.value
             }
         }
-        let body = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        var body = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        // Wie Android: <encoded>…</encoded> in HTML-Antworten mit dem Sitzungsschlüssel entschlüsseln.
+        if let key = cryptoKey, body.contains("<encoded>"),
+           (http.value(forHTTPHeaderField: "Content-Type") ?? "").contains("text/html") {
+            body = Self.decryptEncodedTags(body, key: key)
+        }
         return Response(status: http.statusCode, body: body,
                         location: http.value(forHTTPHeaderField: "Location"))
+    }
+
+    private static func decryptEncodedTags(_ html: String, key: Data) -> String {
+        guard let re = try? NSRegularExpression(pattern: "<encoded>(.*?)</encoded>",
+                                                options: [.dotMatchesLineSeparators]) else { return html }
+        let ns = html as NSString
+        var out = ""
+        var last = 0
+        for m in re.matches(in: html, range: NSRange(location: 0, length: ns.length)) {
+            out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+            let enc = ns.substring(with: m.range(at: 1))
+            out += LanisCrypto.decryptString(enc, passphrase: key) ?? ""
+            last = m.range.location + m.range.length
+        }
+        out += ns.substring(from: last)
+        return out
     }
 
     private func absolute(_ loc: String, base: String) -> String {
@@ -120,6 +141,9 @@ final class PortalClient: NSObject, URLSessionTaskDelegate {
 
         cookies = [:]
         _ = try await send(loginURL)
+        // Wie Android (Cryptor.initialize): Sitzungsschlüssel direkt nach der Anmeldung aushandeln.
+        // Danach werden verschlüsselte Inhalte (Fehlstunden, Vertretungsdaten …) lesbar.
+        try? await handshake()
     }
 
     func timetableHTML() async throws -> String {

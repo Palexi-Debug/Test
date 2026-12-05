@@ -317,7 +317,7 @@ struct SubstitutionsView: View {
                             .glassCard(tint: .orange, cornerRadius: 12)
                     }
                     if query.isEmpty {
-                        ForEach(infos, id: \.info.id) { item in
+                        ForEach(infos.filter { !$0.info.values.isEmpty }, id: \.info.id) { item in
                             VStack(alignment: .leading, spacing: 4) {
                                 Label(current == Self.all ? "\(label(item.date)): \(item.info.header)" : item.info.header,
                                       systemImage: "info.circle.fill")

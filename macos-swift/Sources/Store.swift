@@ -220,6 +220,10 @@ final class AppModel: ObservableObject {
             }
             let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
             dbg += "\n\(d) (\(how)): \(t.count) Zeichen „\(t.prefix(40))“"
+            if body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") {
+                dbg += " [HTML statt Liste]"
+                body = "-1"
+            }
             if Parsers.isSentinel(body) {
                 let page = fromPage.filter { $0.date == d }
                 dbg += " → Seite: \(page.count)"
