@@ -142,6 +142,16 @@ enum Parsers {
 
     // MARK: Vertretungsplan
 
+    /// Die Vertretungsseite ist mehrere MB groß: nur einmal parsen und für mehrere Aufrufe wiederverwenden.
+    private static var memoHTML = ""
+    private static var memoDoc: Document?
+    static func cachedDoc(_ html: String) -> Document? {
+        if memoDoc != nil, memoHTML.count == html.count, memoHTML == html { return memoDoc }
+        memoDoc = try? SwiftSoup.parse(html)
+        memoHTML = html
+        return memoDoc
+    }
+
     static func normalizeDate(_ raw: String) -> String? {
         let t = raw.trimmingCharacters(in: .whitespaces)
         if t.range(of: "^\\d{2}\\.\\d{2}\\.\\d{4}$", options: .regularExpression) != nil { return t }
@@ -156,7 +166,7 @@ enum Parsers {
     }
 
     static func substitutionDates(shell html: String) -> [String] {
-        guard let doc = try? SwiftSoup.parse(html) else { return [] }
+        guard let doc = cachedDoc(html) else { return [] }
         var set = Set<String>()
         if let els = try? doc.select("[data-tag]") {
             for e in els.array() {
@@ -213,5 +223,67 @@ enum Parsers {
                 art: s("Art"),
                 hinweis: [s("Hinweis"), s("Hinweis2")].filter { !$0.isEmpty }.joined(separator: " · "))
         }
+    }
+
+    /// Fallback ohne AJAX (persönlicher Plan): Tabellen #tagDD_MM_YYYY / #vtableDD_MM_YYYY direkt lesen.
+    static func substitutionsNonAJAX(shell html: String) -> [Substitution] {
+        guard let doc = cachedDoc(html) else { return [] }
+        var ids: [String] = []
+        for e in (try? doc.select("[id^=tag]").array()) ?? [] {
+            let id = e.id()
+            if id.range(of: "^tag\\d{2}_\\d{2}_\\d{4}$", options: .regularExpression) != nil { ids.append(id) }
+        }
+        var out: [Substitution] = []
+        for id in ids {
+            let k = String(id.dropFirst(3))
+            let date = k.replacingOccurrences(of: "_", with: ".")
+            guard let tag = try? doc.getElementById(id) else { continue }
+            let vtable = (try? doc.select("#vtable\(k)").first()) ?? (try? tag.select("table[id^=vtable]").first())
+            guard let table = vtable else { continue }
+            let heads: [String] = ((try? table.select("th").array()) ?? []).compactMap { try? $0.attr("data-field") }.filter { !$0.isEmpty }
+            guard let si = heads.firstIndex(of: "Stunde") else { continue }
+            for row in (try? table.select("tbody tr").array()) ?? [] {
+                if !((try? row.select("td[colspan]").array()) ?? []).isEmpty { continue }
+                let tds = (try? row.select("td").array()) ?? []
+                if tds.count <= si { continue }
+                func col(_ n: String) -> String {
+                    guard let i = heads.firstIndex(of: n), i < tds.count else { return "" }
+                    return text(tds[i])
+                }
+                let h = text(tds[si])
+                out.append(Substitution(
+                    date: date, hours: hours(h), hoursText: h,
+                    fach: col("Fach"), fachAlt: col("Fach_alt"),
+                    vertreter: col("Vertreter"), lehrer: col("Lehrer"),
+                    raum: col("Raum"), raumAlt: col("Raum_alt"), klasse: col("Klasse"),
+                    art: col("Art"),
+                    hinweis: [col("Hinweis"), col("Hinweis2")].filter { !$0.isEmpty }.joined(separator: " · ")))
+            }
+        }
+        return out
+    }
+
+    /// Tabelle „infos“ eines Tages aus der Seite (#tagDD_MM_YYYY), wie Android parseInformationTables.
+    static func dayInfos(shell html: String, date: String) -> [DayInfo] {
+        guard let doc = cachedDoc(html) else { return [] }
+        let key = date.replacingOccurrences(of: ".", with: "_")
+        guard let tag = try? doc.getElementById("tag" + key),
+              let table = (try? tag.getElementsByClass("infos"))?.first() else { return [] }
+        var out: [DayInfo] = []
+        var cur: DayInfo?
+        for row in (try? table.select("tr").array()) ?? [] {
+            let cells = (try? row.select("td").array()) ?? []
+            guard let first = cells.first else { continue }
+            let isHeader = ((try? row.className()) ?? "").contains("header")
+            if isHeader {
+                if let c = cur { out.append(c) }
+                cur = DayInfo(header: text(first), values: [])
+            } else if cur != nil {
+                let v = stripTags((try? first.html()) ?? "")
+                if !v.isEmpty { cur?.values.append(v) }
+            }
+        }
+        if let c = cur { out.append(c) }
+        return out
     }
 }

@@ -298,50 +298,6 @@ struct WeekImageView: View {
 
 // MARK: - Vertretungen
 
-struct SubstitutionsView: View {
-    @EnvironmentObject var model: AppModel
-
-    private var grouped: [(String, [Substitution])] {
-        var order: [String] = []
-        var map: [String: [Substitution]] = [:]
-        for s in model.snapshot.substitutions {
-            if map[s.date] == nil { order.append(s.date) }
-            map[s.date, default: []].append(s)
-        }
-        return order.map { ($0, map[$0] ?? []) }
-    }
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                StatusBanner(date: model.snapshot.substitutionsAt)
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        if grouped.isEmpty {
-                            Text(model.loading ? "Lade …" : "Keine Vertretungen")
-                                .foregroundColor(.secondary).padding(.top, 30)
-                                .frame(maxWidth: .infinity)
-                        }
-                        ForEach(grouped, id: \.0) { date, items in
-                            Text(date).font(.headline).padding(.horizontal, 4).padding(.top, 6)
-                            ForEach(items) { s in SubstitutionCard(s: s) }
-                        }
-                    }
-                    .padding(.horizontal).padding(.bottom, 16)
-                }
-            }
-            .background(GlassBackdrop())
-            .navigationTitle("Vertretungen")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                }
-            }
-            .refreshable { await model.refresh() }
-        }
-    }
-}
-
 // MARK: - Einstellungen
 
 struct SettingsView: View {
@@ -429,5 +385,18 @@ struct SettingsView: View {
             .onChange(of: ap.remind) { _ in Task { await Reminders.apply(model.snapshot) } }
             .onChange(of: ap.remindAll) { _ in Task { await Reminders.apply(model.snapshot) } }
         }
+    }
+}
+
+extension View {
+    /// Sheets mit Material statt flachem Grau.
+    @ViewBuilder
+    func glassSheet() -> some View {
+        if #available(iOS 16.4, *) { presentationBackground(.ultraThinMaterial) } else { self }
+    }
+
+    @ViewBuilder
+    func glassPillIf(_ on: Bool, tint: Color? = nil, cornerRadius: CGFloat = 16) -> some View {
+        if on { glassPill(tint: tint, cornerRadius: cornerRadius) } else { self }
     }
 }

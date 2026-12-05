@@ -72,6 +72,9 @@ struct Snapshot: Codable {
     var exams: [GroupExam]?
     var homework: [HomeworkItem]?
     var learnAt: Date?
+    var attendance: [CourseAttendance]?
+    var substitutionDates: [String]?
+    var dayInfos: [String: [DayInfo]]?
 }
 
 enum PortalError: LocalizedError {
@@ -90,4 +93,19 @@ enum PortalError: LocalizedError {
         case .network: return "Keine Internetverbindung."
         }
     }
+}
+
+/// Anwesenheit/Fehlstunden eines Kurses (Tabelle „anwesend“ in „Mein Unterricht“).
+struct CourseAttendance: Codable, Hashable, Identifiable {
+    var id: String { name + "|" + teacher }
+    var name: String
+    var teacher: String
+    var counts: [String: Int]     // Schlüssel klein geschrieben, z. B. "anwesend", "fehlend"
+}
+
+/// Hinweise zu einem Vertretungstag (Tabelle „infos“, z. B. abwesende Lehrer, Mitteilungen).
+struct DayInfo: Codable, Hashable, Identifiable {
+    var id: String { header }
+    var header: String
+    var values: [String]
 }

@@ -62,6 +62,8 @@ final class AppModel: ObservableObject {
     @Published var snapshot: Snapshot
     @Published var loading = false
     @Published var message: String?
+    @Published var subsDebug = ""
+    @Published var attDebug = ""
     @Published var offline = false
     @Published var updateText: String?
 
@@ -149,7 +151,23 @@ final class AppModel: ObservableObject {
         } catch { problems.append("Lerngruppen: \(error.localizedDescription)") }
 
         do {
-            snapshot.homework = try LearnParsers.homework(html: try await client.lessonsHTML())
+            let lhtml = try await client.lessonsHTML()
+            snapshot.homework = try LearnParsers.homework(html: lhtml)
+            var att = LearnParsers.attendance(html: lhtml)
+            if !att.hasCounts {
+                // Übersichtstabelle leer/unlesbar: jede Kursseite einzeln lesen (wie Android-Detailansicht)
+                var viaCourses: [CourseAttendance] = []
+                for link in LearnParsers.courseLinks(html: lhtml) {
+                    if let h = try? await client.courseHTML(link.href) {
+                        let counts = LearnParsers.courseAttendance(html: h)
+                        if !counts.isEmpty { viaCourses.append(CourseAttendance(name: link.name, teacher: "", counts: counts)) }
+                    }
+                }
+                att.debug += "\nKursseiten: \(viaCourses.count) mit Daten"
+                if !viaCourses.isEmpty { att.courses = viaCourses }
+            }
+            snapshot.attendance = att.courses
+            attDebug = att.debug
             snapshot.learnAt = Date()
         } catch { problems.append("Hausaufgaben: \(error.localizedDescription)") }
 
@@ -172,15 +190,49 @@ final class AppModel: ObservableObject {
 
     private func loadSubstitutions(_ c: Credentials, retry: Bool = true) async throws -> [Substitution] {
         let shell = try await client.substitutionsHTML()
+        if shell.contains("Fehler - Schulportal Hessen - ") {
+            if retry { try await client.login(c); return try await loadSubstitutions(c, retry: false) }
+            throw PortalError.parse("Anmeldung abgelaufen")
+        }
         let dates = Parsers.substitutionDates(shell: shell)
+        var dbg = "Seite: \(shell.count) Zeichen, Tage: \(dates.isEmpty ? "keine" : dates.joined(separator: ", "))"
+        snapshot.substitutionDates = dates
+        var infos: [String: [DayInfo]] = [:]
+        for d in dates { infos[d] = Parsers.dayInfos(shell: shell, date: d) }
+        snapshot.dayInfos = infos
+        let fromPage = Parsers.substitutionsNonAJAX(shell: shell)
+        dbg += "\nTabellen auf der Seite: \(fromPage.count) Einträge"
+
         var all: [Substitution] = []
-        var bodies: [(String, String)] = []
-        for d in dates { bodies.append((d, try await client.substitutionsDay(d))) }
-        if retry, !bodies.isEmpty, bodies.allSatisfy({ Parsers.isSentinel($0.1) }) {
+        var allSentinel = !dates.isEmpty
+        for d in dates {
+            var body = try await client.substitutionsDay(d, full: true)
+            var how = "ganzer Plan"
+            if Parsers.isSentinel(body) {
+                body = try await client.substitutionsDay(d, full: false)
+                how = "persönlich"
+            }
+            let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            dbg += "\n\(d) (\(how)): \(t.count) Zeichen „\(t.prefix(40))“"
+            if body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") {
+                dbg += " [HTML statt Liste]"
+                body = "-1"
+            }
+            if Parsers.isSentinel(body) {
+                let page = fromPage.filter { $0.date == d }
+                dbg += " → Seite: \(page.count)"
+                all += page
+            } else {
+                allSentinel = false
+                all += try Parsers.substitutionsDay(body: body, date: d)
+            }
+        }
+        if dates.isEmpty { all = fromPage }
+        if retry, allSentinel, fromPage.isEmpty {
             try await client.login(c)   // Sitzung abgelaufen: einmal neu anmelden
             return try await loadSubstitutions(c, retry: false)
         }
-        for (d, b) in bodies { all += try Parsers.substitutionsDay(body: b, date: d) }
+        subsDebug = dbg + "\nErgebnis: \(all.count) Einträge"
         return all
     }
 

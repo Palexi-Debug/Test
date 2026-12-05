@@ -86,6 +86,21 @@ enum PlanLogic {
         return .normal
     }
 
+    /// Betrifft die Vertretung eine meiner Stunden? (Fach oder Lehrkraft und Stunde passen.)
+    static func isMine(_ s: Substitution, _ t: Timetable?) -> Bool {
+        guard let t, let own = t.own, let d = Fmt.key.date(from: s.date) else { return true }
+        let day = (Calendar.current.component(.weekday, from: d) + 5) % 7
+        guard day >= 0, day < own.count else { return false }
+        for l in own[day] {
+            let hours = hourNumbers(l, t)
+            guard !Set(s.hours).isDisjoint(with: hours) else { continue }
+            let subj = [s.fachAlt, s.fach].map { $0.lowercased() }
+            if subj.contains(l.name.lowercased())
+                || (!l.teacher.isEmpty && s.lehrer.lowercased() == l.teacher.lowercased()) { return true }
+        }
+        return false
+    }
+
     static var todayIndex: Int { (Calendar.current.component(.weekday, from: Date()) + 5) % 7 }
 
     static var nowMin: Int {

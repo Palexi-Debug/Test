@@ -1,48 +1,5 @@
 import SwiftUI
 
-struct EventsView: View {
-    @EnvironmentObject var model: AppModel
-
-    private var grouped: [(Date, [CalEvent])] {
-        let cal = Calendar.current
-        let start = cal.startOfDay(for: Date())
-        let upcoming = (model.snapshot.events ?? []).filter { $0.end >= start }
-        let dict = Dictionary(grouping: upcoming) { cal.startOfDay(for: max($0.start, start)) }
-        return dict.keys.sorted().map { ($0, dict[$0] ?? []) }
-    }
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                StatusBanner(date: model.snapshot.eventsAt)
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        if grouped.isEmpty {
-                            Text(model.loading ? "Lade …" : "Keine anstehenden Termine")
-                                .foregroundColor(.secondary).padding(.top, 30)
-                                .frame(maxWidth: .infinity)
-                        }
-                        ForEach(grouped, id: \.0) { day, items in
-                            Text(Fmt.day.string(from: day)).font(.headline)
-                                .padding(.horizontal, 4).padding(.top, 6)
-                            ForEach(items) { e in EventCard(event: e) }
-                        }
-                    }
-                    .padding(.horizontal).padding(.bottom, 16)
-                }
-                .refreshable { await model.refresh() }
-            }
-            .background(GlassBackdrop())
-            .navigationTitle("Termine")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Nachrichten
 
 struct MessagesView: View {
