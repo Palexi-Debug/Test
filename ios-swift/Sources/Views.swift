@@ -110,11 +110,10 @@ struct GlassBackdrop: View {
     var body: some View {
         ZStack {
             Color(.systemBackground)
-            LinearGradient(
-                colors: [Color.accentColor.opacity(0.28), Color.purple.opacity(0.14), Color.clear],
-                startPoint: .topLeading, endPoint: .bottom)
-            Circle().fill(Color.accentColor.opacity(0.18)).frame(width: 280).blur(radius: 70)
-                .offset(x: 140, y: -260)
+            RadialGradient(colors: [Color.accentColor.opacity(0.50), .clear], center: UnitPoint(x: 0.05, y: 0.0), startRadius: 0, endRadius: 560)
+            RadialGradient(colors: [Color.purple.opacity(0.40), .clear], center: UnitPoint(x: 0.98, y: 0.25), startRadius: 0, endRadius: 600)
+            RadialGradient(colors: [Color.teal.opacity(0.38), .clear], center: UnitPoint(x: 0.15, y: 1.0), startRadius: 0, endRadius: 600)
+            RadialGradient(colors: [Color.orange.opacity(0.30), .clear], center: UnitPoint(x: 0.95, y: 0.95), startRadius: 0, endRadius: 520)
         }
         .ignoresSafeArea()
     }
