@@ -140,6 +140,10 @@ final class PortalClient: NSObject, URLSessionTaskDelegate {
         try await send(
             "https://start.schulportal.hessen.de/vertretungsplan.php?a=my", method: "POST",
             form: ["tag": date, "ganzerPlan": "true"],
-            headers: ["Accept": "*/*"]).body
+            headers: ["Accept": "*/*", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors",
+                      "Sec-Fetch-Site": "same-origin",
+                      "Origin": "https://start.schulportal.hessen.de",
+                      "Referer": "https://start.schulportal.hessen.de/vertretungsplan.php",
+                      "X-Requested-With": "XMLHttpRequest"]).body
     }
 }

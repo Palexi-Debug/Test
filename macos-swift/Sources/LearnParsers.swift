@@ -127,10 +127,11 @@ enum LearnParsers {
     static func attendance(html: String) -> [CourseAttendance] {
         guard let doc = try? SwiftSoup.parse(html),
               let table = try? doc.getElementById("anwesend") else { return [] }
-        let head: [String] = ((try? table.select("thead tr th").array()) ?? [])
+        // wie Android: nur die erste Kopfzeile, alle Zellen (th oder td)
+        let head: [String] = ((try? table.select("thead > tr").first()?.children().array()) ?? [])
             .map { Parsers.text($0).lowercased() }
         var out: [CourseAttendance] = []
-        for row in (try? table.select("tbody tr").array()) ?? [] {
+        for row in (try? table.select("tbody > tr").array()) ?? [] {
             let cells = row.children().array()
             var name = "", teacher = ""
             var counts: [String: Int] = [:]

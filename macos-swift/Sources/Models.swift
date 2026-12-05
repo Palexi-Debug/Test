@@ -73,6 +73,7 @@ struct Snapshot: Codable {
     var homework: [HomeworkItem]?
     var learnAt: Date?
     var attendance: [CourseAttendance]?
+    var substitutionDates: [String]?
 }
 
 enum PortalError: LocalizedError {

@@ -68,6 +68,7 @@ final class AppModel: ObservableObject {
     @Published var snapshot: Snapshot
     @Published var loading = false
     @Published var message: String?
+    @Published var subsDebug = ""
     @Published var offline = false
     @Published var updateText: String?
 
@@ -185,15 +186,27 @@ final class AppModel: ObservableObject {
             throw PortalError.parse("Anmeldung abgelaufen")
         }
         let dates = Parsers.substitutionDates(shell: shell)
-        if dates.isEmpty { return Parsers.substitutionsNonAJAX(shell: shell) }
+        var dbg = "Seite: \(shell.count) Zeichen, Tage: \(dates.isEmpty ? "keine" : dates.joined(separator: ", "))"
+        snapshot.substitutionDates = dates
+        if dates.isEmpty {
+            let list = Parsers.substitutionsNonAJAX(shell: shell)
+            subsDebug = dbg + " · ohne AJAX: \(list.count) Einträge"
+            return list
+        }
         var all: [Substitution] = []
         var bodies: [(String, String)] = []
         for d in dates { bodies.append((d, try await client.substitutionsDay(d))) }
+        for (d, b) in bodies {
+            let t = b.trimmingCharacters(in: .whitespacesAndNewlines)
+            dbg += "\n\(d): \(t.count) Zeichen „\(t.prefix(60))“"
+        }
+        subsDebug = dbg
         if retry, !bodies.isEmpty, bodies.allSatisfy({ Parsers.isSentinel($0.1) }) {
             try await client.login(c)   // Sitzung abgelaufen: einmal neu anmelden
             return try await loadSubstitutions(c, retry: false)
         }
         for (d, b) in bodies { all += try Parsers.substitutionsDay(body: b, date: d) }
+        subsDebug += "\nErgebnis: \(all.count) Einträge"
         return all
     }
 

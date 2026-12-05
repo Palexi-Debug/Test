@@ -410,7 +410,7 @@ struct DashboardView: View {
                             Text("Bearbeiten: Kacheln frei ziehen oder auf eine andere legen, um zu tauschen (nichts rutscht von allein), über den Stift Name, Farbe und Größe ändern, grüne Ecke unten rechts ziehen: Größe ändern.")
                                 .font(.footnote).foregroundColor(.secondary).padding(.horizontal, 4)
                         }
-                        GlassContainer(spacing: 24) {
+                        Group {
                         ZStack(alignment: .topLeading) {
                             if layout.editing { gridCells(cols: cols, rows: rows, unitW: unitW) }
                             ForEach(placed.items) { p in

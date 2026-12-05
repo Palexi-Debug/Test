@@ -226,7 +226,7 @@ struct SubstitutionsView: View {
 
     private var dates: [String] {
         var seen = Set<String>()
-        let list = model.snapshot.substitutions.map(\.date).filter { seen.insert($0).inserted }
+        let list = (model.snapshot.substitutions.map(\.date) + (model.snapshot.substitutionDates ?? [])).filter { seen.insert($0).inserted }
         return list.sorted { (Fmt.key.date(from: $0) ?? .distantPast) < (Fmt.key.date(from: $1) ?? .distantPast) }
     }
 
@@ -316,6 +316,12 @@ struct SubstitutionsView: View {
                                 : (onlyMine || !query.isEmpty ? "Keine passenden Vertretungen" : "Keine Vertretungen")))
                             .foregroundColor(.secondary).padding(.top, 30)
                             .frame(maxWidth: .infinity)
+                    }
+                    if model.snapshot.substitutions.isEmpty, !model.subsDebug.isEmpty {
+                        Text("Diagnose:\n" + model.subsDebug)
+                            .font(.caption.monospaced()).foregroundColor(.secondary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ForEach(shown) { s in
                         if current == Self.all {
