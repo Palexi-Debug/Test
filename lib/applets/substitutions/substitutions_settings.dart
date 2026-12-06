@@ -35,6 +35,9 @@ class _SubstitutionsSettingsState
   Widget build(BuildContext context) {
     final inPlan = _on(_subsInPlan);
     final grey = _on(_greyCancelled);
+    final infosMode =
+        ref.read(sharedOverAccountSettingsProvider).getString('subs-infos-mode') ??
+            'always';
     return SettingsPage(
       backgroundColor: backgroundColor,
       title: const Text('Vertretungsplan'),
@@ -62,6 +65,32 @@ class _SubstitutionsSettingsState
               color: foregroundColor,
               borderRadius: settingsGroupRadius(1, 2),
               onChanged: (v) => _set(_greyCancelled, v),
+            ),
+            const SettingsSectionHeader('Allgemeine Infos'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'always', label: Text('Immer')),
+                  ButtonSegment(value: 'good', label: Text('Nur bei gutem Netz')),
+                  ButtonSegment(value: 'off', label: Text('Aus')),
+                ],
+                selected: {infosMode},
+                onSelectionChanged: (v) {
+                  ref
+                      .read(sharedOverAccountSettingsProvider)
+                      .setString('subs-infos-mode', v.first);
+                  setState(() {});
+                },
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8, left: 4),
+              child: Text(
+                'Hinweise zum Tag (z. B. „Allgemein“) über den Vertretungen. Bei „Nur bei gutem Netz“ werden sie bei schlechter Verbindung nicht geladen.',
+                style: TextStyle(fontSize: 12),
+              ),
             ),
             const SettingsSectionHeader('Filter'),
             PressTile(

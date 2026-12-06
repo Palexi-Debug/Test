@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dart_date/dart_date.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,8 +150,64 @@ class _SubstitutionsViewState extends ConsumerState<SubstitutionsView>
     return tabs;
   }
 
-  /// Hinweise zum Tag (z. B. „Allgemein“) direkt über den Vertretungen anzeigen.
+  static const infosModeKey = 'subs-infos-mode'; // always | good | off
+  Future<bool>? _goodNet;
+  static DateTime? _probeAt;
+  static bool _probeGood = true;
+
+  /// Misst kurz, ob die Verbindung brauchbar ist (Ergebnis 60 s gemerkt).
+  Future<bool> _connectionIsGood() async {
+    final at = _probeAt;
+    if (at != null && DateTime.now().difference(at).inSeconds < 60) {
+      return _probeGood;
+    }
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(milliseconds: 2500);
+    final sw = Stopwatch()..start();
+    var good = false;
+    try {
+      final req = await client
+          .headUrl(Uri.parse('https://start.schulportal.hessen.de/'))
+          .timeout(const Duration(milliseconds: 3000));
+      final res = await req.close().timeout(const Duration(milliseconds: 3000));
+      await res.drain<void>();
+      good = sw.elapsedMilliseconds < 2000;
+    } catch (_) {
+      good = false;
+    } finally {
+      client.close(force: true);
+    }
+    _probeAt = DateTime.now();
+    _probeGood = good;
+    return good;
+  }
+
+  /// Hinweise zum Tag: je nach Einstellung immer, nur bei guter Verbindung
+  /// oder gar nicht anzeigen.
   List<Widget> _infoCards(BuildContext context, List<SubstitutionInfo> infos) {
+    final mode =
+        ref.read(sharedOverAccountSettingsProvider).getString(infosModeKey) ??
+        'always';
+    if (mode == 'off') return const [];
+    if (mode == 'good') {
+      _goodNet ??= _connectionIsGood();
+      return [
+        FutureBuilder<bool>(
+          future: _goodNet,
+          builder: (context, snap) {
+            if (snap.data != true) return const SizedBox.shrink();
+            return Column(children: _infoCardsRaw(context, infos));
+          },
+        ),
+      ];
+    }
+    return _infoCardsRaw(context, infos);
+  }
+
+  List<Widget> _infoCardsRaw(
+    BuildContext context,
+    List<SubstitutionInfo> infos,
+  ) {
     final shown = infos.where((i) => i.values.any((v) => v.trim().isNotEmpty));
     return [
       for (final info in shown)
