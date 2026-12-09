@@ -28,6 +28,7 @@ struct HomeworkItem: Codable, Hashable, Identifiable {
     var topic: String
     var text: String
     var done: Bool
+    var courseId: String? = nil
 }
 
 // MARK: - Parser (Portierung aus liblanis: study_groups/parser.dart, lessons/student_parser.dart)
@@ -233,7 +234,8 @@ enum LearnParsers {
                 id: entry.isEmpty ? "\(course)-\(d.timeIntervalSince1970)" : entry,
                 course: course.isEmpty ? "Unterricht" : course, date: d,
                 topic: ExtraParsers.unescape(Parsers.text(try? tr.select(".thema").first())),
-                text: ExtraParsers.unescape(Parsers.text(hw)), done: done))
+                text: ExtraParsers.unescape(Parsers.text(hw)), done: done,
+                courseId: href.components(separatedBy: "id=").dropFirst().first.map { String($0.prefix { $0 != "&" }) }))
         }
         return out.sorted { $0.date > $1.date }
     }
@@ -251,6 +253,17 @@ extension PortalClient {
             else { return r.body }
         }
         return try await send(current).body
+    }
+
+    /// Hausaufgabe als erledigt / offen markieren (wie auf Android: sus_homeworkDone).
+    func setHomework(courseId: String, entry: String, done: Bool) async throws -> Bool {
+        let r = try await send("https://start.schulportal.hessen.de/meinunterricht.php", method: "POST",
+                               form: ["a": "sus_homeworkDone", "entry": entry, "id": courseId,
+                                      "b": done ? "done" : "undone"],
+                               headers: ["X-Requested-With": "XMLHttpRequest",
+                                         "Origin": "https://start.schulportal.hessen.de",
+                                         "Referer": "https://start.schulportal.hessen.de/meinunterricht.php"])
+        return r.body.trimmingCharacters(in: .whitespacesAndNewlines) == "1"
     }
 
     func studyGroupsHTML() async throws -> String {

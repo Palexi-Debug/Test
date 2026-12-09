@@ -28,6 +28,13 @@ struct SettingsView: View {
                     ForEach(AnimLevel.allCases) { Text($0.rawValue).tag($0) }
                 }
                 Toggle("Farbverlauf im Hintergrund", isOn: $backdrop)
+                Picker("Größe (außer „Heute“)", selection: $ap.uiScale) {
+                    Text("Klein 90 %").tag(0.9)
+                    Text("Normal 100 %").tag(1.0)
+                    Text("Größer 115 %").tag(1.15)
+                    Text("Groß 130 %").tag(1.3)
+                    Text("Sehr groß 150 %").tag(1.5)
+                }
                 Text("Die Animationen steuern das „Jetzt“-Badge und das Verschieben der Kacheln.")
                     .font(.footnote).foregroundColor(.secondary)
             }
@@ -79,6 +86,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .zoomed()
         .background(GlassBackdrop())
         .navigationTitle("Einstellungen")
         .onChange(of: ap.remind) { _ in Task { await Reminders.apply(model.snapshot) } }

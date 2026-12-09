@@ -153,21 +153,41 @@ struct EventCard: View {
 struct HomeworkCard: View {
     let h: HomeworkItem
     var flat = false
+    /// Mit Aktion: links erscheint ein Abhak-Kreis (nur auf der Unterrichts-Seite).
+    var onToggle: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(h.course).font(.headline)
-                Spacer()
-                Image(systemName: h.done ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(h.done ? .green : .orange)
+        HStack(alignment: .top, spacing: 12) {
+            if let onToggle {
+                Button(action: onToggle) {
+                    Image(systemName: h.done ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 26, weight: .regular))
+                        .foregroundColor(h.done ? .green : .orange)
+                }
+                .buttonStyle(.plain)
+                .help(h.done ? "Als offen markieren" : "Als erledigt markieren")
             }
-            Text(h.text).font(.body).lineLimit(flat ? 3 : nil)
-            Text([Fmt.short.string(from: h.date), h.topic].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.footnote).foregroundColor(.secondary)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(h.course).font(.headline)
+                    Spacer(minLength: 8)
+                    if onToggle == nil {
+                        Image(systemName: h.done ? "checkmark.circle.fill" : "circle")
+                            .foregroundColor(h.done ? .green : .orange)
+                    }
+                    Text(Fmt.short.string(from: h.date))
+                        .font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                }
+                Text(h.text).font(.body).lineLimit(flat ? 3 : nil)
+                    .strikethrough(h.done && onToggle != nil, color: .secondary)
+                    .foregroundColor(h.done && onToggle != nil ? .secondary : .primary)
+                if !h.topic.isEmpty {
+                    Text(h.topic).font(.footnote).foregroundColor(.secondary)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+        .padding(onToggle == nil ? 10 : 14)
         .card(flat: flat, tint: h.done ? nil : .orange)
     }
 }

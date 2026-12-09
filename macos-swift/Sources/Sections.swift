@@ -99,6 +99,7 @@ struct TimetableView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .zoomed()
         .background(GlassBackdrop())
         .navigationTitle(tt.map { $0.weekBadge.isEmpty ? "Stundenplan" : "Stundenplan · \($0.weekBadge)" } ?? "Stundenplan")
         .sheet(item: $picked) { p in
@@ -358,6 +359,7 @@ struct SubstitutionsView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .zoomed()
         .background(GlassBackdrop())
         .navigationTitle("Vertretungen")
         .searchable(text: $query, prompt: "Klasse, Fach, Lehrer …")
@@ -422,6 +424,7 @@ struct MessagesView: View {
             }
             .frame(minWidth: 320)
         }
+        .zoomed()
         .background(GlassBackdrop())
         .navigationTitle("Nachrichten")
         .toolbar { ToolbarItem(placement: .primaryAction) { RefreshButton() } }
@@ -486,17 +489,42 @@ struct LearnView: View {
     @EnvironmentObject var model: AppModel
     @State private var tab = 0
 
+    private var openCount: Int { (model.snapshot.homework ?? []).filter { !$0.done }.count }
+    private var upcomingExams: Int {
+        let start = Calendar.current.startOfDay(for: Date())
+        return (model.snapshot.exams ?? []).filter { $0.date >= start }.count
+    }
+
+    private func tabChip(_ i: Int, _ icon: String, _ title: String, count: Int) -> some View {
+        let on = tab == i
+        return Button { withAnimation(.easeInOut(duration: 0.2)) { tab = i } } label: {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                Text(title).fontWeight(on ? .semibold : .regular)
+                if count > 0 {
+                    Text("\(count)").font(.caption.bold())
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Capsule().fill((on ? Color.white : Color.accentColor).opacity(0.25)))
+                }
+            }
+            .foregroundColor(on ? .white : .primary)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .glassPillIf(on, tint: .accentColor)
+        }
+        .buttonStyle(.plain)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             StatusBanner(date: model.snapshot.learnAt)
-            Picker("", selection: $tab) {
-                Text("Hausaufgaben").tag(0)
-                Text("Lerngruppen").tag(1)
-                Text("Klausuren").tag(2)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    tabChip(0, "checklist", "Hausaufgaben", count: openCount)
+                    tabChip(1, "person.3", "Lerngruppen", count: (model.snapshot.groups ?? []).count)
+                    tabChip(2, "doc.text", "Klausuren", count: upcomingExams)
+                }
+                .padding(.horizontal, 16)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 520)
             .padding(.vertical, 10)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
@@ -511,6 +539,7 @@ struct LearnView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .zoomed()
         .background(GlassBackdrop())
         .navigationTitle("Unterricht")
         .toolbar { ToolbarItem(placement: .primaryAction) { RefreshButton() } }
@@ -521,6 +550,13 @@ struct LearnView: View {
             .foregroundColor(.secondary).padding(.top, 30).frame(maxWidth: .infinity)
     }
 
+    private func hwCard(_ h: HomeworkItem) -> some View {
+        HomeworkCard(h: h, onToggle: {
+            let v = !h.done
+            Task { await model.setHomework(h, done: v) }
+        })
+    }
+
     @ViewBuilder private var homeworkList: some View {
         let all = model.snapshot.homework ?? []
         let open = all.filter { !$0.done }
@@ -528,11 +564,14 @@ struct LearnView: View {
         if all.isEmpty { empty("Keine Hausaufgaben in den aktuellen Einträgen.") }
         if !open.isEmpty {
             Text("Offen (\(open.count))").font(.headline).padding(.horizontal, 4)
-            ForEach(open) { HomeworkCard(h: $0) }
+            ForEach(open) { hwCard($0) }
+        } else if !all.isEmpty {
+            Label("Alles erledigt", systemImage: "checkmark.seal.fill")
+                .foregroundColor(.green).padding(.horizontal, 4)
         }
         if !done.isEmpty {
             Text("Erledigt").font(.headline).padding(.horizontal, 4).padding(.top, 6)
-            ForEach(done) { HomeworkCard(h: $0) }
+            ForEach(done) { hwCard($0) }
         }
     }
 
