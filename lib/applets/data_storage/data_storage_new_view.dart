@@ -15,9 +15,7 @@ import '../../utils/file_operations.dart';
 /// Einstellung: neues Dateispeicher-Design (Experimente).
 const String newStorageUiKey = 'new-storage-ui';
 
-bool _storageUiOn(WidgetRef ref) =>
-    ref.watch(sharedOverAccountSettingsProvider).getString(newStorageUiKey) !=
-    '0';
+bool _storageUiOn(WidgetRef ref) => true;
 
 /// Weiche für die Startseite des Dateispeichers.
 class DataStorageHome extends ConsumerWidget {

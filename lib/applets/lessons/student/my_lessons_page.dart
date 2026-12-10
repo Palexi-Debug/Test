@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lanis/applets/lessons/definition.dart';
-import 'package:lanis/applets/lessons/student/lessons_student_view.dart';
 import 'package:lanis/applets/lessons/student/attendances.dart'
     show getCombinedAttendances;
 import 'package:lanis/widgets/adaptive_columns.dart';
@@ -11,8 +10,6 @@ import 'package:lanis/widgets/combined_applet_builder.dart';
 import 'package:lanis/widgets/format_text.dart';
 import 'package:liblanis/liblanis.dart';
 
-/// Einstellung: neues Unterricht-UI statt der klassischen Kursliste.
-const String newLessonsUiKey = 'new-lessons-ui';
 
 /// Startseite des Unterricht-Bereichs für Schüler: je nach Einstellung
 /// das neue "Mein Unterricht" oder die klassische Ansicht.
@@ -22,11 +19,7 @@ class LessonsStudentHome extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final on =
-        ref.watch(sharedOverAccountSettingsProvider).getString(newLessonsUiKey) !=
-        '0';
-    if (on) return MyLessonsPage(openDrawerCb: openDrawerCb);
-    return LessonsStudentView(openDrawerCb: openDrawerCb);
+    return MyLessonsPage(openDrawerCb: openDrawerCb);
   }
 }
 
