@@ -44,6 +44,7 @@ struct MessagesView: View {
                 }
                 .refreshable { await model.refresh() }
             }
+            .zoomed()
             .background(GlassBackdrop())
             .navigationTitle("Nachrichten")
             .toolbar {

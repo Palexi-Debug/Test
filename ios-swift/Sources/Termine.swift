@@ -78,6 +78,7 @@ struct EventsView: View {
                 }
             }
         }
+        .zoomed()
         .background(GlassBackdrop())
         .navigationTitle("Termine")
         .searchable(text: $query, prompt: "Termine suchen")

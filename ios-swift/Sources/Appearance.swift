@@ -31,6 +31,7 @@ final class Appearance: ObservableObject {
     @Published var dimCancelled: Bool { didSet { Self.d.set(dimCancelled, forKey: "ap.dimCancelled") } }
     @Published var remind: Bool { didSet { Self.d.set(remind, forKey: "ap.remind") } }
     @Published var remindAll: Bool { didSet { Self.d.set(remindAll, forKey: "ap.remindAll") } }
+    @Published var uiScale: Double { didSet { Self.d.set(uiScale, forKey: "ap.uiScale") } }
     @Published var hiddenLessons: [String] { didSet { Self.d.set(hiddenLessons, forKey: HiddenLessons.key) } }
 
     init() {
@@ -42,6 +43,7 @@ final class Appearance: ObservableObject {
         dimCancelled = d.object(forKey: "ap.dimCancelled") as? Bool ?? true
         remind = d.bool(forKey: "ap.remind")
         remindAll = d.bool(forKey: "ap.remindAll")
+        uiScale = d.object(forKey: "ap.uiScale") as? Double ?? 1.0
         hiddenLessons = d.stringArray(forKey: HiddenLessons.key) ?? []
     }
 
@@ -106,3 +108,30 @@ enum Fmt {
 let dayNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 let dayShort = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
+
+
+// MARK: - Einheitliche Größe (Zoom) für alle Seiten außer „Heute“
+
+private struct ZoomedModifier: ViewModifier {
+    @EnvironmentObject var ap: Appearance
+
+    func body(content: Content) -> some View {
+        let s = CGFloat(ap.uiScale)
+        if abs(s - 1) < 0.01 {
+            content
+        } else {
+            GeometryReader { geo in
+                content
+                    .frame(width: geo.size.width / s, height: geo.size.height / s)
+                    .scaleEffect(s, anchor: .topLeading)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            }
+            .clipped()
+        }
+    }
+}
+
+extension View {
+    /// Skaliert den Inhalt mit der Größen-Einstellung (Titelleiste/Toolbar bleiben unverändert).
+    func zoomed() -> some View { modifier(ZoomedModifier()) }
+}

@@ -177,6 +177,34 @@ final class AppModel: ObservableObject {
         await Reminders.apply(snapshot)
     }
 
+    /// Hausaufgabe abhaken: sofort in der Anzeige, dann am Portal; bei Fehler zurückdrehen.
+    func setHomework(_ h: HomeworkItem, done: Bool) async {
+        guard let cid = h.courseId, !cid.isEmpty, !h.id.isEmpty else {
+            message = "Hausaufgabe lässt sich hier nicht abhaken (Kurs-ID fehlt)."
+            return
+        }
+        func apply(_ v: Bool) {
+            if let i = snapshot.homework?.firstIndex(where: { $0.id == h.id }) {
+                snapshot.homework?[i].done = v
+                Cache.save(snapshot)
+            }
+        }
+        apply(done)
+        do {
+            var ok: Bool
+            do { ok = try await client.setHomework(courseId: cid, entry: h.id, done: done) }
+            catch {
+                guard let c = creds else { throw error }
+                try await client.login(c)
+                ok = try await client.setHomework(courseId: cid, entry: h.id, done: done)
+            }
+            if !ok { apply(!done); message = "Das Portal hat das Abhaken nicht angenommen." }
+        } catch {
+            apply(!done)
+            message = "Hausaufgabe: \(error.localizedDescription)"
+        }
+    }
+
     /// Lädt eine ganze Unterhaltung (erneuert bei Bedarf die Sitzung).
     func loadConversation(_ id: String) async throws -> Conversation {
         do {

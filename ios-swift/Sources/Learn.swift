@@ -29,6 +29,7 @@ struct HomeworkItem: Codable, Hashable, Identifiable {
     var topic: String
     var text: String
     var done: Bool
+    var courseId: String? = nil
 }
 
 // MARK: - Parser (Portierung aus liblanis: study_groups/parser.dart, lessons/student_parser.dart)
@@ -233,7 +234,8 @@ enum LearnParsers {
                 id: entry.isEmpty ? "\(course)-\(d.timeIntervalSince1970)" : entry,
                 course: course.isEmpty ? "Unterricht" : course, date: d,
                 topic: ExtraParsers.unescape(Parsers.text(try? tr.select(".thema").first())),
-                text: ExtraParsers.unescape(Parsers.text(hw)), done: done))
+                text: ExtraParsers.unescape(Parsers.text(hw)), done: done,
+                courseId: href.components(separatedBy: "id=").dropFirst().first.map { String($0.prefix { $0 != "&" }) }))
         }
         return out.sorted { $0.date > $1.date }
     }
@@ -251,6 +253,17 @@ extension PortalClient {
             else { return r.body }
         }
         return try await send(current).body
+    }
+
+    /// Hausaufgabe als erledigt / offen markieren (wie auf Android: sus_homeworkDone).
+    func setHomework(courseId: String, entry: String, done: Bool) async throws -> Bool {
+        let r = try await send("https://start.schulportal.hessen.de/meinunterricht.php", method: "POST",
+                               form: ["a": "sus_homeworkDone", "entry": entry, "id": courseId,
+                                      "b": done ? "done" : "undone"],
+                               headers: ["X-Requested-With": "XMLHttpRequest",
+                                         "Origin": "https://start.schulportal.hessen.de",
+                                         "Referer": "https://start.schulportal.hessen.de/meinunterricht.php"])
+        return r.body.trimmingCharacters(in: .whitespacesAndNewlines) == "1"
     }
 
     func studyGroupsHTML() async throws -> String {
@@ -286,17 +299,45 @@ struct LearnView: View {
     @EnvironmentObject var model: AppModel
     @State private var tab = 0
 
+    private var openCount: Int { (model.snapshot.homework ?? []).filter { !$0.done }.count }
+    private var upcomingExams: Int {
+        let start = Calendar.current.startOfDay(for: Date())
+        return (model.snapshot.exams ?? []).filter { $0.date >= start }.count
+    }
+
+    private func tabChip(_ i: Int, _ icon: String, _ title: String, count: Int) -> some View {
+        let on = tab == i
+        return Button { withAnimation(.easeInOut(duration: 0.2)) { tab = i } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                Text(title).fontWeight(on ? .semibold : .regular)
+                if count > 0 {
+                    Text("\(count)").font(.caption.bold())
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Capsule().fill((on ? Color.white : Color.accentColor).opacity(0.25)))
+                }
+            }
+            .font(.subheadline)
+            .foregroundColor(on ? .white : .primary)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .glassPillIf(on, tint: .accentColor)
+        }
+        .buttonStyle(.plain)
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 StatusBanner(date: model.snapshot.learnAt)
-                Picker("", selection: $tab) {
-                    Text("Hausaufgaben").tag(0)
-                    Text("Lerngruppen").tag(1)
-                    Text("Klausuren").tag(2)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        tabChip(0, "checklist", "Hausaufgaben", count: openCount)
+                        tabChip(1, "person.3", "Lerngruppen", count: (model.snapshot.groups ?? []).count)
+                        tabChip(2, "doc.text", "Klausuren", count: upcomingExams)
+                    }
+                    .padding(.horizontal)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal).padding(.bottom, 8)
+                .padding(.vertical, 8)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         switch tab {
@@ -309,6 +350,7 @@ struct LearnView: View {
                 }
                 .refreshable { await model.refresh() }
             }
+            .zoomed()
             .background(GlassBackdrop())
             .navigationTitle("Unterricht")
             .toolbar {
@@ -324,6 +366,12 @@ struct LearnView: View {
             .foregroundColor(.secondary).padding(.top, 30).frame(maxWidth: .infinity)
     }
 
+    private func hwCard(_ h: HomeworkItem) -> some View {
+        HomeworkCard(h: h, onToggle: {
+            Task { await model.setHomework(h, done: !h.done) }
+        })
+    }
+
     @ViewBuilder private var homeworkList: some View {
         let all = model.snapshot.homework ?? []
         let open = all.filter { !$0.done }
@@ -332,27 +380,14 @@ struct LearnView: View {
         if !open.isEmpty {
             Text("Offen (\(open.count))").font(.headline).padding(.horizontal, 4)
             ForEach(open) { hwCard($0) }
+        } else if !all.isEmpty {
+            Label("Alles erledigt", systemImage: "checkmark.seal.fill")
+                .foregroundColor(.green).padding(.horizontal, 4)
         }
         if !done.isEmpty {
             Text("Erledigt").font(.headline).padding(.horizontal, 4).padding(.top, 6)
             ForEach(done) { hwCard($0) }
         }
-    }
-
-    private func hwCard(_ h: HomeworkItem) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(h.course).font(.headline)
-                Spacer()
-                Image(systemName: h.done ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(h.done ? .green : .orange)
-            }
-            Text(h.text).font(.body)
-            Text([LearnFmt.short.string(from: h.date), h.topic].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.footnote).foregroundColor(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12).glassCard(tint: h.done ? nil : .orange)
     }
 
     @ViewBuilder private var groupList: some View {

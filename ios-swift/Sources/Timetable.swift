@@ -485,6 +485,7 @@ struct TimetableView: View {
                     Spacer()
                 }
             }
+            .zoomed()
             .background(GlassBackdrop())
             .navigationTitle(tt.map { $0.weekBadge.isEmpty ? "Stundenplan" : "Stundenplan · \($0.weekBadge)" } ?? "Stundenplan")
             .toolbar {

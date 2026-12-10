@@ -325,6 +325,12 @@ struct SettingsView: View {
                         ForEach(ThemeMode.allCases) { Text($0.rawValue).tag($0) }
                     }
                     Toggle("Farbverlauf im Hintergrund", isOn: $backdropOn)
+                    Picker("Größe (außer „Heute“)", selection: $ap.uiScale) {
+                        Text("Klein 90 %").tag(0.9)
+                        Text("Normal 100 %").tag(1.0)
+                        Text("Größer 115 %").tag(1.15)
+                        Text("Groß 130 %").tag(1.3)
+                    }
                     Picker("Animationen", selection: $ap.anim) {
                         ForEach(AnimLevel.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -375,6 +381,7 @@ struct SettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .zoomed()
             .background(GlassBackdrop())
             .navigationTitle("Einstellungen")
             .toolbar {

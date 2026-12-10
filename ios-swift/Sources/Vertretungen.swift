@@ -146,6 +146,7 @@ struct SubstitutionsView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .zoomed()
         .background(GlassBackdrop())
         .navigationTitle("Vertretungen")
         .searchable(text: $query, prompt: "Klasse, Fach, Lehrer …")
