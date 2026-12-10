@@ -8,6 +8,8 @@ import 'package:lanis/applets/lessons/student/my_lessons_page.dart'
     show newLessonsUiKey;
 import 'package:lanis/applets/timetable/student/student_timetable_settings_new.dart'
     show newTimetableSettingsKey;
+import 'package:lanis/applets/substitutions/teacher_note.dart'
+    show teacherNotesKey;
 import 'package:lanis/view/settings/settings_page_builder.dart';
 import 'package:liblanis/liblanis.dart';
 
@@ -35,8 +37,9 @@ class _ExperimentsSettingsState
       contentPadding: const EdgeInsets.symmetric(horizontal: 16.0),
       children: [
         Text(
-          'Neue Funktionen zum Ausprobieren. Sie sind standardmäßig aus und '
-          'können sich noch ändern.',
+          'Neue Funktionen zum Ausprobieren. Unterricht-Design und Dateispeicher '
+          'sind inzwischen standardmäßig an, der Rest ist aus. Alles kann sich '
+          'noch ändern.',
           style: Theme.of(context).textTheme.bodySmall!.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -50,7 +53,7 @@ class _ExperimentsSettingsState
             'Unterricht mit Reitern: Übersicht, Hausaufgaben und Anwesenheit '
             '(Fehlstunden). Aus = klassische Kursliste.',
           ),
-          value: shared.getString(newLessonsUiKey) == '1',
+          value: shared.getString(newLessonsUiKey) != '0',
           onChanged: (v) {
             shared.setString(newLessonsUiKey, v ? '1' : '0');
             setState(() {});
@@ -80,7 +83,7 @@ class _ExperimentsSettingsState
             '„Auf dem Gerät“-Markierung, Filter im Ordner, Sortierung und '
             'Herunterziehen zum Aktualisieren. Aus = klassische Liste.',
           ),
-          value: shared.getString(newStorageUiKey) == '1',
+          value: shared.getString(newStorageUiKey) != '0',
           onChanged: (v) {
             shared.setString(newStorageUiKey, v ? '1' : '0');
             setState(() {});
@@ -97,6 +100,21 @@ class _ExperimentsSettingsState
           value: shared.getString(newCalendarUiKey) == '1',
           onChanged: (v) {
             shared.setString(newCalendarUiKey, v ? '1' : '0');
+            setState(() {});
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.edit_note_rounded),
+          title: const Text('Lehrer-Notizen'),
+          subtitle: const Text(
+            'In der Kürzel-Ansicht eines Lehrers (Tipp auf ein unterstrichenes '
+            'Kürzel im Vertretungsplan) eine Notiz schreiben: tippen oder mit '
+            'dem Stift zeichnen. Bleibt auf dem Gerät.',
+          ),
+          value: shared.getString(teacherNotesKey) == '1',
+          onChanged: (v) {
+            shared.setString(teacherNotesKey, v ? '1' : '0');
             setState(() {});
           },
         ),

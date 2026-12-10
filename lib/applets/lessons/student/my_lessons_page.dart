@@ -23,8 +23,8 @@ class LessonsStudentHome extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final on =
-        ref.watch(sharedOverAccountSettingsProvider).getString(newLessonsUiKey) ==
-        '1';
+        ref.watch(sharedOverAccountSettingsProvider).getString(newLessonsUiKey) !=
+        '0';
     if (on) return MyLessonsPage(openDrawerCb: openDrawerCb);
     return LessonsStudentView(openDrawerCb: openDrawerCb);
   }

@@ -60,7 +60,9 @@ class WearSubstitutionsPage extends ConsumerWidget {
     RefreshFunction? refresh,
   ) {
     final days = data.days.where((d) => d.substitutions.isNotEmpty).toList();
-    final children = <Widget>[];
+    final children = <Widget>[
+      if (refresh != null) _WearRefreshButton(refresh: refresh),
+    ];
 
     if (days.isEmpty) {
       children.add(
@@ -159,6 +161,72 @@ class WearSubstitutionsPage extends ConsumerWidget {
           ],
         ),
       ),
+      ),
+    );
+  }
+}
+
+
+/// Aktualisieren-Knopf für die Uhr (erzwingt neues Laden vom Portal).
+class _WearRefreshButton extends StatefulWidget {
+  final RefreshFunction refresh;
+  const _WearRefreshButton({required this.refresh});
+
+  @override
+  State<_WearRefreshButton> createState() => _WearRefreshButtonState();
+}
+
+class _WearRefreshButtonState extends State<_WearRefreshButton> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.refresh();
+    } catch (_) {
+      // Fehler zeigt die Ansicht selbst (Offline-Hinweis).
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Center(
+        child: Material(
+          color: const Color(0xFF1B1D2E),
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: _busy ? null : _run,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _busy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 18),
+                  const SizedBox(width: 8),
+                  Text(
+                    _busy ? 'Lädt …' : 'Aktualisieren',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

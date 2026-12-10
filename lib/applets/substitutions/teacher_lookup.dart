@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liblanis/liblanis.dart';
+import 'package:lanis/applets/substitutions/teacher_note.dart';
 import 'package:lanis/view/wear/wear_mode.dart';
 
 /// Filtert Suchtreffer auf das exakte Kürzel (steht am Ende in Klammern,
@@ -73,6 +74,12 @@ Future<void> showTeacherNameDialog(BuildContext context, String raw) {
     }),
   );
   final wear = WearMode.enabled;
+  final notes =
+      !wear &&
+      ProviderScope.containerOf(context)
+              .read(sharedOverAccountSettingsProvider)
+              .getString(teacherNotesKey) ==
+          '1';
 
   Widget body(BuildContext ctx) =>
       FutureBuilder<List<_KuerzelResult>>(
@@ -93,7 +100,16 @@ Future<void> showTeacherNameDialog(BuildContext context, String raw) {
           final List<_KuerzelResult> results = snap.data ?? <_KuerzelResult>[];
           final multi = results.length > 1;
           if (results.isEmpty || results.every((r) => r.$3)) {
-            return Text('Name konnte nicht geladen werden.', textAlign: align);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Name konnte nicht geladen werden.', textAlign: align),
+                if (notes)
+                  for (final k in parts)
+                    TeacherNoteEditor(key: ValueKey('note-$k'), kuerzel: k),
+              ],
+            );
           }
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -130,6 +146,11 @@ Future<void> showTeacherNameDialog(BuildContext context, String raw) {
                       else
                         for (final e in r.$2)
                           Text(e.name, style: style, textAlign: align),
+                      if (notes)
+                        TeacherNoteEditor(
+                          key: ValueKey('note-${r.$1}'),
+                          kuerzel: r.$1,
+                        ),
                     ],
                   ),
                 ),
