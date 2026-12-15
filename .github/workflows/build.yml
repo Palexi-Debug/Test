@@ -1,32 +1,35 @@
-name: Build APK
+name: THW Jugend APK
 
+# Push: nur schnelle Prüfung + Tests. APK nur per Hand ("Run workflow").
 on:
   push:
     paths-ignore:
       - '**.md'
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Als Release veröffentlichen (Tag thw-N)'
+        type: boolean
+        default: false
 
 jobs:
-  # Schnelle Prüfung auf Fehler (ca. 2-3 Minuten), läuft parallel zum APK-Build
   analyze:
-    name: Analyze
+    name: Analyze und Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-
       - run: flutter pub get
-
-      - run: dart run intl_utils:generate
-
       - name: Analyze (nur Fehler brechen ab)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
 
   build:
+    name: APK
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -35,13 +38,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Eigene Build-Nummer (hoechster build-N Tag + 1)
+      - name: Build-Nummer (höchster thw-N Tag + 1)
         run: |
-          LAST=$(git ls-remote --tags origin "refs/tags/build-*" | sed "s|.*refs/tags/build-||" | grep -E "^[0-9]+$" | sort -n | tail -1 || true)
+          LAST=$(git ls-remote --tags origin "refs/tags/thw-*" | sed "s|.*refs/tags/thw-||" | grep -E "^[0-9]+$" | sort -n | tail -1 || true)
           N=$(( ${LAST:-0} + 1 ))
           echo "BUILD_ID=$N" >> "$GITHUB_ENV"
-          if [ "$N" -ge 30 ]; then V="0.$((N/10-2)).$((N%10))"; else V="0.0.$N"; fi
-          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=0.1.$N" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -64,14 +66,9 @@ jobs:
           SDKMGR="$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager | head -n 1)"
           yes | "$SDKMGR" --sdk_root="$SDK" --licenses > /dev/null || true
 
-      - name: Install dependencies
-        run: flutter pub get
+      - run: flutter pub get
 
-      - name: Generate l10n
-        run: dart run intl_utils:generate
-
-      # Fester Signaturschlüssel (nur wenn die Secrets gesetzt sind),
-      # damit Updates über die alte App drüberinstalliert werden können.
+      # Gleicher Signaturschlüssel wie die Schulportal-App, falls die Secrets gesetzt sind.
       - name: Signaturschlüssel einrichten
         env:
           KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -79,8 +76,8 @@ jobs:
           KS_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > android/app/schulportal-release.jks
-            printf 'storeFile=schulportal-release.jks\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n' "$KS_PASS" "$KS_PASS" "$KS_ALIAS" > android/key.properties
+            echo "$KS_B64" | base64 -d > android/app/release.jks
+            printf 'storeFile=release.jks\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n' "$KS_PASS" "$KS_PASS" "$KS_ALIAS" > android/key.properties
             echo "Fester Schlüssel aktiv"
           else
             echo "Kein Schlüssel hinterlegt, Debug-Signatur wird benutzt"
@@ -90,23 +87,18 @@ jobs:
         run: >
           flutter build apk --release --no-shrink --target-platform android-arm64
           --build-name=${{ env.VERSION_NAME }}
-          --build-number=$((1000 + ${{ env.BUILD_ID }}))
-          --dart-define=cronetHttpNoPlay=true
-          --dart-define=BUILD_ID=${{ env.BUILD_ID }}
+          --build-number=${{ env.BUILD_ID }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Schulportal-APK-build${{ env.BUILD_ID }}
+          name: THW-Jugend-APK-${{ env.BUILD_ID }}
           path: build/app/outputs/flutter-apk/app-release.apk
 
-      - name: Release veröffentlichen (für Auto-Update)
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && !contains(github.event.head_commit.message, '[no-release]')
+      - name: Release veröffentlichen
+        if: inputs.release
         env:
           GH_TOKEN: ${{ github.token }}
-          MSG: ${{ github.event.head_commit.message }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk Schulportal-build${{ env.BUILD_ID }}.apk
-          TAG="build-${{ env.BUILD_ID }}"
-          NOTES=$(printf '%s\n' "$MSG" | grep -viE '^(Co-Authored-By|Claude-Session):' | sed -E 's/ ?\[(skip ci|no-release)\]//g') || true
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Build ${{ env.BUILD_ID }}" --notes "$NOTES" || true
-          gh release upload "$TAG" "Schulportal-build${{ env.BUILD_ID }}.apk" --clobber
+          cp build/app/outputs/flutter-apk/app-release.apk THW-Jugend-${{ env.BUILD_ID }}.apk
+          gh release create "thw-${{ env.BUILD_ID }}" "THW-Jugend-${{ env.BUILD_ID }}.apk" \
+            --title "THW Jugend ${{ env.BUILD_ID }}" --notes "THW Jugend App Build ${{ env.BUILD_ID }}" --prerelease

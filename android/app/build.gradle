@@ -28,7 +28,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace "de.palexi.schulportal"
+    namespace "de.palexi.thwjugend"
     compileSdkVersion flutter.compileSdkVersion
     ndkVersion = "28.2.13676358"
 
@@ -47,7 +47,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "de.palexi.schulportal"
+        applicationId "de.palexi.thwjugend"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         minSdkVersion flutter.minSdkVersion
@@ -70,7 +70,6 @@ android {
             // Ohne key.properties (z. B. in CI) mit dem Debug-Schlüssel signieren
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
             shrinkResources false //important to keep the notification icon in release mode
-            // Eigene R8-Regeln (u. a. Garmin Connect IQ: IQDevice darf nicht umbenannt werden)
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
 

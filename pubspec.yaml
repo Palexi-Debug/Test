@@ -1,5 +1,5 @@
-name: lanis
-description: SPH App
+name: thw_jugend
+description: THW Jugend OV Friedberg/Hessen
 publish_to: 'none'
 
 # The following defines the version and build number for your application.
@@ -14,7 +14,7 @@ publish_to: 'none'
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 4.2.2+96
+version: 0.1.0+1
 
 environment:
   sdk: ^3.10.0
@@ -23,59 +23,19 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  liblanis:
-    path: packages/liblanis
-  flutter_riverpod: ^3.0.3
-  watch_connectivity: ^0.2.11
-  watch_connectivity_garmin: ^0.1.14
-  go_router: ^16.0.0
   dio_cookie_manager: ^3.3.0
-  dart_date: ^1.2.2
   path_provider: ^2.1.1
-  path: ^1.9.1
   url_launcher: ^6.1.14
   cookie_jar: ^4.0.8
   dio: ^5.11.0
   html: ^0.15.4
   flutter_launcher_icons: ^0.14.0
-  flutter_local_notifications: ^21.0.0
-  background_fetch: ^1.7.0
-  permission_handler: ^12.0.1
-  package_info_plus: ^10.2.1
-  encrypt: ^5.0.3
-  pointycastle: ^3.7.3
-  crypto: ^3.0.3
-  open_file: ^3.3.2
-  share_plus: ^13.3.0
-  local_auth: ^2.3.0
-  styled_text: ^9.0.0-beta-4
-  linkify: ^5.0.0
-  flutter_svg: ^2.0.10+1
   dynamic_color: ^1.6.9
-  flutter_markdown_plus: ^1.0.12
-  file_picker: ^12.0.0
-  mime: ^2.0.0
   flutter_native_splash: ^2.4.1
-  table_calendar: ^3.0.9
   flutter_localizations:
     sdk: flutter
-  app_settings: ^7.0.0
-  device_info_plus: ^13.2.0
-  flutter_quill: ^11.5.1
-  webview_flutter: ^4.14.1
   flutter_secure_storage: ^10.0.0
-  native_dio_adapter: ^1.7.0
-  flutter_widget_from_html_core: ^0.17.0
-  flutter_colorpicker: ^1.1.0
-  flutter_masonry_view: ^0.0.2
-  image_picker: ^1.1.2
-  html_unescape: ^2.0.0
-  custom_refresh_indicator: ^4.0.1
   intl: ^0.20.2
-  uuid: ^4.5.2
-  colored_logger: ^2.1.1
-  riverpod: ^3.0.3
-  sentry_flutter: ^9.27.0
 
 flutter_launcher_icons:
   android: false
@@ -234,7 +194,6 @@ flutter_native_splash:
 
 
 dev_dependencies:
-  webview_flutter_platform_interface: ^2.15.1
   flutter_test:
     sdk: flutter
 
@@ -264,8 +223,6 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/
-    - assets/undraw/
-    - assets/undraw/chat/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/assets-and-images/#resolution-aware
@@ -297,8 +254,4 @@ flutter:
       fonts:
         - asset: fonts/RobotoMono-Regular.ttf
 
-  generate: true
 
-flutter_intl:
-  enabled: true
-  class_name: AppLocalizations
