@@ -42,7 +42,7 @@ flutter_launcher_icons:
   ios: true
   remove_alpha_ios: true
   image_path: "assets/icon.png"
-  adaptive_icon_background: "#00BCD4"
+  adaptive_icon_background: "#3A4BB8"
   adaptive_icon_foreground: "assets/icon.png"
   min_sdk_android: 21 # android min sdk min:16, default 21
 
@@ -63,7 +63,7 @@ flutter_native_splash:
   # of your splash screen to a solid color.  Use background_image to set the background of your
   # splash screen to a png image.  This is useful for gradients. The image will be stretch to the
   # size of the app. Only one parameter can be used, color and background_image cannot both be set.
-  color: "#00BCD4"
+  color: "#3A4BB8"
   #background_image: "assets/background.png"
 
   # Optional parameters are listed below.  To enable a parameter, uncomment the line by removing
@@ -87,7 +87,7 @@ flutter_native_splash:
   # parameters from above. If the image_dark parameter is specified, color_dark or
   # background_image_dark must be specified.  color_dark and background_image_dark cannot both be
   # set.
-  color_dark: "#121212"
+  color_dark: "#1B2160"
   #background_image_dark: "assets/dark-background.png"
   image_dark: assets/splash_dark.png
   #branding_dark: assets/dart_dark.png
@@ -106,7 +106,7 @@ flutter_native_splash:
     image: assets/splash_color_a12.png
 
     # Splash screen background color.
-    color: "#00BCD4"
+    color: "#3A4BB8"
 
     # App icon background color.
     #icon_background_color: "#abf5ff"
@@ -118,7 +118,7 @@ flutter_native_splash:
     # apply when the device is in dark mode. If they are not specified, the app will use the
     # parameters from above.
     image_dark: assets/splash_dark_a12.png
-    color_dark: "#121212"
+    color_dark: "#1B2160"
     #icon_background_color_dark: "#eeeeee"
 
   # The android, ios and web parameters can be used to disable generating a splash screen on a given

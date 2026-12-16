@@ -205,20 +205,60 @@ class ThwClient {
 
   static final dienstplanUrl = Uri.parse('$thwBase/intern/dienstplan/persoenlich/');
 
-  /// Lädt den persönlichen Dienstplan. Bei abgelaufener Sitzung wird einmal
-  /// mit den gespeicherten Zugangsdaten neu angemeldet.
-  Future<Dienstplan> fetchDienstplan() async {
-    var res = await _send('GET', dienstplanUrl);
+  /// Link "Alben der letzten 3 Monate" aus der Seitenleiste (ändert sich).
+  String? albumUrl;
+
+  void _scanNav(String body) {
+    final m = RegExp(r'href="(https?://[^"]+)"[^>]*>[^<]*Alben', caseSensitive: false)
+        .firstMatch(body);
+    if (m != null) albumUrl = html_parser.parseFragment(m.group(1)!).text;
+  }
+
+  /// Seite des internen Bereichs laden. Bei abgelaufener Sitzung einmal mit den
+  /// gespeicherten Zugangsdaten neu anmelden.
+  Future<({Uri url, String body})> fetchPage(Uri url) async {
+    var res = await _send('GET', url);
     if (!_isLoggedIn(res.body)) {
       if (!hasCredentials) {
         throw const ThwLoginException('Bitte neu anmelden.');
       }
       await login(_user!, _password!);
-      res = await _send('GET', dienstplanUrl);
+      res = await _send('GET', url);
       if (!_isLoggedIn(res.body)) {
         throw const ThwLoginException('Bitte neu anmelden.');
       }
     }
+    _scanNav(res.body);
+    return res;
+  }
+
+  /// Beliebige Datei (z. B. iCal oder JSON) laden. Ist stattdessen die
+  /// Anmeldeseite gekommen, wird einmal neu angemeldet.
+  Future<String> fetchRaw(Uri url) async {
+    var res = await _send('GET', url);
+    bool looksLikeLogin(String b) =>
+        b.contains('type="password"') || b.contains("type='password'");
+    if (looksLikeLogin(res.body) && hasCredentials) {
+      await login(_user!, _password!);
+      res = await _send('GET', url);
+    }
+    return res.body;
+  }
+
+  /// Formular abschicken, gibt die Antwortseite zurück.
+  Future<({Uri url, String body})> postForm(
+      Uri action, Map<String, String> fields, Uri referer) async {
+    final res = await _send('POST', action, form: fields, referer: referer);
+    if (!_isLoggedIn(res.body)) {
+      throw const ThwLoginException('Sitzung abgelaufen. Bitte erneut versuchen.');
+    }
+    _scanNav(res.body);
+    return res;
+  }
+
+  /// Lädt den persönlichen Dienstplan.
+  Future<Dienstplan> fetchDienstplan() async {
+    final res = await fetchPage(dienstplanUrl);
     return parseDienstplan(res.body, userName: _parseUserName(res.body) ?? userName);
   }
 

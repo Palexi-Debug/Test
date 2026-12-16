@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'thw/storage.dart';
 import 'thw/thw_client.dart';
-import 'ui/dienstplan_page.dart';
+import 'ui/shell.dart';
 import 'ui/login_page.dart';
 
 const thwBlue = Color(0xFF00338D);
@@ -93,10 +93,7 @@ class _GateState extends State<Gate> {
           }),
         );
       case _Phase.home:
-        return DienstplanPage(
-          client: _client,
-          onLogout: _logout,
-        );
+        return HomeShell(client: _client, onLogout: _logout);
     }
   }
 }

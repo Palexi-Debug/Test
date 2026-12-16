@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../thw/models.dart';
 import '../thw/storage.dart';
 import '../thw/thw_client.dart';
+import 'common.dart';
 
 class DienstplanPage extends StatefulWidget {
   final ThwClient client;
-  final Future<void> Function({String? message}) onLogout;
+  final LogoutFn onLogout;
 
   const DienstplanPage({
     super.key,
@@ -175,14 +176,7 @@ class _DienstplanPageState extends State<DienstplanPage> {
             onPressed: _loading || _saving ? null : _refresh,
             icon: const Icon(Icons.refresh),
           ),
-          PopupMenuButton<String>(
-            onSelected: (v) {
-              if (v == 'logout') widget.onLogout();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'logout', child: Text('Abmelden')),
-            ],
-          ),
+          ThwMenu(client: widget.client, onLogout: widget.onLogout),
         ],
         bottom: _loading
             ? const PreferredSize(

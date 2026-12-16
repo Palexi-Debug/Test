@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../main.dart' show thwBlue;
 import '../thw/storage.dart';
 import '../thw/thw_client.dart';
 
@@ -86,17 +85,7 @@ class _LoginPageState extends State<LoginPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: thwBlue,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(Icons.groups_rounded,
-                          size: 40, color: Colors.white),
-                    ),
+                    Image.asset('assets/logo.png', width: 112, height: 112),
                     const SizedBox(height: 16),
                     Text('THW Jugend',
                         textAlign: TextAlign.center,
