@@ -129,16 +129,16 @@ class _SettingsPageState extends State<SettingsPage> {
             options: const {0: 'Aus', 1: 'Dezent', 2: 'Lebendig'},
             onChanged: (v) => _set('look-anim', '$v'),
           ),
-          SettingsSegmentField<double>(
+          SettingsSegmentField<int>(
             label: 'Schriftgröße',
-            value: _nearest(s.getDouble('look-font', 1.0), const [0.9, 1.0, 1.15, 1.3]),
-            options: const {0.9: 'Klein', 1.0: 'Normal', 1.15: 'Groß', 1.3: 'Sehr groß'},
-            onChanged: (v) => _set('look-font', '$v'),
+            value: _nearest((s.getDouble('look-font', 1.0) * 100).round(), const [90, 100, 115, 130]),
+            options: const {90: 'Klein', 100: 'Normal', 115: 'Groß', 130: 'Sehr groß'},
+            onChanged: (v) => _set('look-font', '${v / 100}'),
           ),
-          SettingsSegmentField<double>(
+          SettingsSegmentField<int>(
             label: 'Abstände',
-            value: _nearest(s.getDouble('look-density', 0.0), const [0.0, -1.0, -2.0]),
-            options: const {0.0: 'Normal', -1.0: 'Kompakt', -2.0: 'Sehr kompakt'},
+            value: _nearest(s.getDouble('look-density', 0.0).round(), const [0, -1, -2]),
+            options: const {0: 'Normal', -1: 'Kompakt', -2: 'Sehr kompakt'},
             onChanged: (v) => _set('look-density', '$v'),
           ),
           SettingsSegmentField<int>(
@@ -235,7 +235,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  double _nearest(double v, List<double> opts) {
+  int _nearest(int v, List<int> opts) {
     var best = opts.first;
     for (final o in opts) {
       if ((o - v).abs() < (best - v).abs()) best = o;
