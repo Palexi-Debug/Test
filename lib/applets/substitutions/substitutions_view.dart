@@ -87,7 +87,12 @@ class _SubstitutionsViewState extends ConsumerState<SubstitutionsView>
               ? (_) => true
               : (_) =>
                     false, // Hide refresh indicator without bloating the code
-          onRefresh: refresh ?? () async {},
+          onRefresh: () async {
+            _goodNet = null;
+            _probeAt = null;
+            await refresh?.call();
+            if (mounted) setState(() {});
+          },
           child: Padding(
             padding: EdgeInsets.only(
               left: padding,

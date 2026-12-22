@@ -207,7 +207,7 @@ class _VersionPageState extends State<VersionPage> {
               ),
             ),
           ),
-          if (!kIsPlayStore)
+          if (!kIsPlayStore && !kIsBeta)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),

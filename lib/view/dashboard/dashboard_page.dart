@@ -298,7 +298,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Startseite anpassen',
+                  'Übersicht anpassen',
                   style: Theme.of(ctx).textTheme.titleLarge,
                 ),
                 const SettingsSectionHeader(
@@ -557,7 +557,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     return Scaffold(
       bottomNavigationBar: const AppBottomBar(),
       appBar: AppBar(
-        title: const Text('Startseite'),
+        title: const Text('Übersicht'),
         actions: [
           IconButton(
             tooltip: 'Account wechseln',

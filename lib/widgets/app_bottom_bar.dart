@@ -12,6 +12,7 @@ import 'package:lanis/utils/theme_settings.dart';
 import 'package:lanis/utils/whats_new.dart';
 import 'package:lanis/view/server_status_page.dart';
 import 'package:lanis/view/tutorial/tutorial_page.dart';
+import 'package:lanis/widgets/app_kit.dart';
 
 /// Ein Eintrag der unteren Leiste (auch von der Vorschau in den Einstellungen genutzt).
 class BottomBarItem {
@@ -71,17 +72,17 @@ class AppBottomBar extends ConsumerWidget {
       );
     }
 
-    addApplet('substitutions');
-    addApplet('timetable');
     items.add(
       BottomBarItem(
         'dashboard',
-        'Start',
+        'Übersicht',
         const Icon(Icons.home_outlined),
         const Icon(Icons.home_rounded),
         () => context.go('/dashboard'),
       ),
     );
+    addApplet('timetable');
+    addApplet('substitutions');
     addApplet('conversations');
     items.add(
       BottomBarItem(
@@ -160,87 +161,65 @@ class AppBottomBar extends ConsumerWidget {
           f();
         }
 
-        Widget tile(IconData icon, String label, VoidCallback onTap) =>
-            ListTile(
-              leading: Icon(icon),
-              title: Text(label),
-              onTap: () => act(onTap),
-            );
-
         return SafeArea(
           child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                  child: Row(
+                AppGroup(
+                  children: [
+                    AppNavTile(
+                      icon: Icons.person_rounded,
+                      title: name.isEmpty ? 'Konto' : name,
+                      subtitle: account?.schoolName,
+                      trailing: const Icon(Icons.switch_account_rounded),
+                      onTap: () => act(() => context.push('/accounts')),
+                    ),
+                  ],
+                ),
+                if (others.isNotEmpty) ...[
+                  const AppSection('Bereiche'),
+                  AppGroup(
                     children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: Theme.of(
-                          sheet,
-                        ).colorScheme.primaryContainer,
-                        child: Icon(
-                          Icons.person_rounded,
-                          color: Theme.of(sheet).colorScheme.onPrimaryContainer,
+                      for (final d in others)
+                        AppNavTile(
+                          icon: d.icon.icon ?? Icons.apps_rounded,
+                          title: d.label(sheet),
+                          onTap: () => act(
+                            () => context.go(appletHomePath(d, accountType)),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name.isEmpty ? 'Konto' : name,
-                              style: Theme.of(sheet).textTheme.titleMedium,
-                            ),
-                            Text(
-                              account?.schoolName ?? '',
-                              style: Theme.of(sheet).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Account wechseln',
-                        icon: const Icon(Icons.switch_account_rounded),
-                        onPressed: () => act(() => context.push('/accounts')),
-                      ),
                     ],
                   ),
-                ),
-                const Divider(),
-                for (final d in others)
-                  ListTile(
-                    leading: Icon(d.icon.icon),
-                    title: Text(d.label(sheet)),
-                    onTap: () => act(
-                      () => context.go(appletHomePath(d, accountType)),
+                ],
+                const AppSection('App'),
+                AppGroup(
+                  children: [
+                    AppNavTile(
+                      icon: Icons.settings_rounded,
+                      title: 'Einstellungen',
+                      onTap: () =>
+                          act(() => context.go(SettingsDeepLinks.home)),
                     ),
-                  ),
-                tile(
-                  Icons.settings_rounded,
-                  'Einstellungen',
-                  () => context.go(SettingsDeepLinks.home),
+                    AppNavTile(
+                      icon: Icons.dns_rounded,
+                      title: 'Serverstatus',
+                      onTap: () => act(() => openServerStatus(context)),
+                    ),
+                    AppNavTile(
+                      icon: Icons.school_outlined,
+                      title: 'Tutorial',
+                      onTap: () => act(() => showTutorial(context)),
+                    ),
+                    AppNavTile(
+                      icon: Icons.info_outline_rounded,
+                      title: 'Version',
+                      onTap: () => act(() => showLocalUpdateInfo(context)),
+                    ),
+                  ],
                 ),
-                tile(
-                  Icons.dns_rounded,
-                  'Serverstatus',
-                  () => openServerStatus(context),
-                ),
-                tile(
-                  Icons.school_outlined,
-                  'Tutorial',
-                  () => showTutorial(context),
-                ),
-                tile(
-                  Icons.info_outline_rounded,
-                  'Version',
-                  () => showLocalUpdateInfo(context),
-                ),
-                const SizedBox(height: 8),
               ],
             ),
           ),

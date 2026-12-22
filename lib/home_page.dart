@@ -266,7 +266,7 @@ class HomePageState extends ConsumerState<HomePage> {
     }
 
     items.add((
-      label: 'Startseite',
+      label: 'Übersicht',
       icon: const Icon(Icons.dashboard_outlined),
       selectedIcon: const Icon(Icons.dashboard),
       enabled: true,

@@ -25,13 +25,13 @@ Future<void> showStartPageDialog(BuildContext context) async {
         },
       );
       return SimpleDialog(
-        title: const Text('Startseite'),
+        title: const Text('Beim Öffnen zeigen'),
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Text('Dieser Bereich öffnet sich beim nächsten Start der App.'),
           ),
-          option('dashboard', 'Kachel-Übersicht (Standard)'),
+          option('dashboard', 'Übersicht (Standard)'),
           option('auto', 'Erster verfügbarer Bereich'),
           for (final def in AppDefinitions.homeApplets)
             option(def.pathSegment, def.label(dialogContext)),

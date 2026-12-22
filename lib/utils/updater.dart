@@ -15,6 +15,10 @@ const updateRepo = 'Palexi-Debug/Test';
 /// schaltet die eigene Update-Suche und den Download ab.
 const bool kIsPlayStore = bool.fromEnvironment('PLAY_STORE');
 
+/// Beta-Zweig: eigene App neben der normalen, ohne Selbst-Update
+/// (sonst würde sie die normale APK anbieten).
+const bool kIsBeta = true;
+
 /// Build-Nummer dieser App (kommt aus dem CI-Lauf, lokal "dev").
 const currentBuildId = String.fromEnvironment('BUILD_ID', defaultValue: '0');
 
@@ -54,7 +58,9 @@ Future<UpdateCheck> checkForUpdate({
   String? abi,
   bool ignoreInstalled = false,
 }) async {
-  if (kIsPlayStore) return const UpdateCheck(UpdateCheckResult.upToDate);
+  if (kIsPlayStore || kIsBeta) {
+    return const UpdateCheck(UpdateCheckResult.upToDate);
+  }
   try {
     // Immer die Liste abfragen und strikt nach dem Tag-Präfix der eigenen
     // Plattform filtern ("latest" kann ein Release einer anderen Plattform

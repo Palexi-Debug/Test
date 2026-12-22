@@ -191,10 +191,8 @@ class _TeacherNoteEditorState extends ConsumerState<TeacherNoteEditor> {
             _InkCanvas(
               strokes: _strokes,
               color: scheme.onSurface,
-              onChanged: () {
-                setState(() {});
-                _saveInk();
-              },
+              onChanged: () => setState(() {}),
+              onStrokeEnd: _saveInk,
             ),
           if (!_penMode && _strokes.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -253,10 +251,12 @@ class _InkCanvas extends StatefulWidget {
   final _Strokes strokes;
   final Color color;
   final VoidCallback onChanged;
+  final VoidCallback onStrokeEnd;
   const _InkCanvas({
     required this.strokes,
     required this.color,
     required this.onChanged,
+    required this.onStrokeEnd,
   });
 
   @override
@@ -297,6 +297,8 @@ class _InkCanvasState extends State<_InkCanvas> {
               widget.strokes.last.add(_norm(e.localPosition, size));
               widget.onChanged();
             },
+            onPointerUp: (_) => widget.onStrokeEnd(),
+            onPointerCancel: (_) => widget.onStrokeEnd(),
             child: Container(
               height: _height,
               width: double.infinity,

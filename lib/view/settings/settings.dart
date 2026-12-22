@@ -73,6 +73,58 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
   List<SettingsGroup> _buildSettingsTiles() {
     return [
       SettingsGroup(
+        title: 'Konto',
+        tiles: [
+          SettingsTile(
+            title: (context) => AppLocalizations.of(context).userData,
+            subtitle: (context) async =>
+                AppLocalizations.of(context).ageNameClassList,
+            icon: Icons.account_circle_rounded,
+            routePath: SettingsDeepLinks.userdata,
+            screen: (context) async =>
+                context.push(SettingsDeepLinks.userdata),
+          ),
+          SettingsTile(
+            icon: Icons.fingerprint_rounded,
+            show: () async => !WearMode.enabled,
+            title: (context) => 'App-Sperre',
+            subtitle: (context) async => _onOff(
+              appLockKey,
+              'An – Fingerabdruck oder Geräte-PIN beim Öffnen',
+              'Aus – tippen zum Einschalten',
+              defaultOn: false,
+            ),
+            screen: (context) async {
+              final container = ProviderScope.containerOf(context);
+              final settings = container.read(sharedOverAccountSettingsProvider);
+              final messenger = ScaffoldMessenger.of(context);
+              final on = settings.getString(appLockKey) == '1';
+              final ok = await authenticateDevice(
+                on ? 'App-Sperre ausschalten' : 'App-Sperre einschalten',
+              );
+              if (!ok) {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Nicht bestätigt (oder keine Display-Sperre am Gerät eingerichtet).',
+                    ),
+                  ),
+                );
+                return;
+              }
+              settings.setString(appLockKey, on ? '0' : '1');
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    on ? 'App-Sperre ausgeschaltet' : 'App-Sperre eingeschaltet',
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      SettingsGroup(
         title: 'Darstellung',
         tiles: [
           SettingsTile(
@@ -85,8 +137,8 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
                 context.push(SettingsDeepLinks.appearance),
           ),
           SettingsTile(
-            title: (context) => 'Startseite',
-            subtitle: (context) async => 'Welcher Bereich zuerst geöffnet wird',
+            title: (context) => 'Beim Öffnen zeigen',
+            subtitle: (context) async => 'Welche Seite beim Start erscheint',
             icon: Icons.home_rounded,
             screen: (context) async => showStartPageDialog(context),
           ),
@@ -164,7 +216,7 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
             SettingsTile(
               title: (context) => 'Vertretungsplan',
               subtitle: (context) async =>
-                  'Im Stundenplan anzeigen, Ausfälle grau, Filter',
+                  'Im Stundenplan, Ausfälle, allgemeine Infos, Filter',
               icon: Icons.swap_horiz_rounded,
               routePath: SettingsDeepLinks.substitutions,
               screen: (context) async =>
@@ -190,6 +242,11 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
               screen: (context) async =>
                   context.push(SettingsDeepLinks.calendarExport),
             ),
+        ],
+      ),
+      SettingsGroup(
+        title: 'Benachrichtigungen & Geräte',
+        tiles: [
           SettingsTile(
             title: (context) => AppLocalizations.of(context).notifications,
             subtitle: (context) async =>
@@ -202,11 +259,6 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
               }
             },
           ),
-        ],
-      ),
-      SettingsGroup(
-        title: 'Geräte & Sicherheit',
-        tiles: [
           SettingsTile(
             icon: Icons.watch_rounded,
             show: () async => !WearMode.enabled,
@@ -221,57 +273,10 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
               );
             },
           ),
-          SettingsTile(
-            icon: Icons.fingerprint_rounded,
-            show: () async => !WearMode.enabled,
-            title: (context) => 'App-Sperre',
-            subtitle: (context) async => _onOff(
-              appLockKey,
-              'An – Fingerabdruck oder Geräte-PIN beim Öffnen',
-              'Aus – tippen zum Einschalten',
-              defaultOn: false,
-            ),
-            screen: (context) async {
-              final container = ProviderScope.containerOf(context);
-              final settings = container.read(sharedOverAccountSettingsProvider);
-              final messenger = ScaffoldMessenger.of(context);
-              final on = settings.getString(appLockKey) == '1';
-              final ok = await authenticateDevice(
-                on ? 'App-Sperre ausschalten' : 'App-Sperre einschalten',
-              );
-              if (!ok) {
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Nicht bestätigt (oder keine Display-Sperre am Gerät eingerichtet).',
-                    ),
-                  ),
-                );
-                return;
-              }
-              settings.setString(appLockKey, on ? '0' : '1');
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    on ? 'App-Sperre ausgeschaltet' : 'App-Sperre eingeschaltet',
-                  ),
-                ),
-              );
-            },
-          ),
-          SettingsTile(
-            title: (context) => AppLocalizations.of(context).userData,
-            subtitle: (context) async =>
-                AppLocalizations.of(context).ageNameClassList,
-            icon: Icons.account_circle_rounded,
-            routePath: SettingsDeepLinks.userdata,
-            screen: (context) async =>
-                context.push(SettingsDeepLinks.userdata),
-          ),
         ],
       ),
       SettingsGroup(
-        title: 'Speicher & App',
+        title: 'App',
         tiles: [
           SettingsTile(
             title: (context) => AppLocalizations.of(context).clearCache,
@@ -294,7 +299,7 @@ class _SettingsScreenState extends ConsumerSettingsColoursState<SettingsScreen> 
             icon: Icons.science_rounded,
             title: (context) => 'Experimente',
             subtitle: (context) async =>
-                'Neue Funktionen zum Ausprobieren, z. B. neues Unterricht-Design',
+                'Stundenplan-Menü, Kalender, Lehrer-Notizen',
             routePath: SettingsDeepLinks.experiments,
             screen: (context) async =>
                 context.push(SettingsDeepLinks.experiments),

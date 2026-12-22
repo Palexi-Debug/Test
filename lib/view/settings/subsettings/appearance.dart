@@ -280,7 +280,7 @@ class _LookSectionState extends ConsumerState<_LookSection> {
   static const _navLabels = {
     'substitutions': 'Vertretungen',
     'timetable': 'Stundenplan',
-    'dashboard': 'Start',
+    'dashboard': 'Übersicht',
     'conversations': 'Nachrichten',
   };
   static const _defaultOrder = [
@@ -626,7 +626,7 @@ class _Preview extends StatelessWidget {
         out.add(
           BottomBarItem(
             'dashboard',
-            'Start',
+            'Übersicht',
             const Icon(Icons.home_outlined),
             const Icon(Icons.home_rounded),
             () {},
