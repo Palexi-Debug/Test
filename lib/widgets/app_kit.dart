@@ -6,7 +6,27 @@ abstract final class AppSpacing {
   static const double gap = 2;
   static const double s = 8;
   static const double m = 16;
-  static const double radius = 16;
+  static const double radius = 24;
+}
+
+/// Symbol auf farbiger, abgerundeter Fläche (moderner Android-Stil).
+class AppIconBadge extends StatelessWidget {
+  final IconData icon;
+  const AppIconBadge(this.icon, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Icon(icon, size: 22, color: scheme.onPrimaryContainer),
+    );
+  }
 }
 
 /// Überschrift über einer Gruppe.
@@ -26,8 +46,9 @@ class AppSection extends StatelessWidget {
       ),
       child: Text(
         title,
-        style: theme.textTheme.titleSmall?.copyWith(
+        style: theme.textTheme.titleMedium?.copyWith(
           color: theme.colorScheme.primary,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -78,7 +99,7 @@ class AppNavTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final sub = subtitle;
     return ListTile(
-      leading: Icon(icon),
+      leading: AppIconBadge(icon),
       title: Text(title),
       subtitle: sub == null || sub.isEmpty ? null : Text(sub),
       trailing: trailing ?? const Icon(Icons.chevron_right_rounded),

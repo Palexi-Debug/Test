@@ -34,7 +34,7 @@ class SettingsSectionHeader extends StatelessWidget {
 /// Abgerundete Kachel-Reihenfolge wie in der Einstellungsliste
 /// (oben/unten rund, Mitte eckig).
 BorderRadius settingsGroupRadius(int index, int length) {
-  const r = Radius.circular(12);
+  const r = Radius.circular(24);
   if (length <= 1) return const BorderRadius.all(r);
   if (index == 0) return const BorderRadius.vertical(top: r);
   if (index == length - 1) return const BorderRadius.vertical(bottom: r);

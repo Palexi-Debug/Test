@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lanis/widgets/app_kit.dart';
 
 class PressTile extends StatelessWidget {
   final String title;
@@ -27,15 +28,15 @@ class PressTile extends StatelessWidget {
           ? Theme.of(context).colorScheme.primaryContainer
           : foregroundColor ??
                 Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: borderRadius ?? BorderRadius.circular(12.0),
+      borderRadius: borderRadius ?? BorderRadius.circular(AppSpacing.radius),
       child: InkWell(
         onTap: onPressed,
-        borderRadius: borderRadius ?? BorderRadius.circular(12.0),
+        borderRadius: borderRadius ?? BorderRadius.circular(AppSpacing.radius),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
           child: Row(
             children: [
-              Icon(icon, color: Theme.of(context).colorScheme.onSurface),
+              AppIconBadge(icon),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(

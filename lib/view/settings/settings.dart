@@ -455,23 +455,8 @@ class SettingsTileWidget extends StatefulWidget {
     this.preventNavigation = false,
   });
 
-  static BorderRadius getRadius(int index, int length) {
-    if (index == 0 && length > 1) {
-      return BorderRadius.only(
-        topLeft: Radius.circular(12.0),
-        topRight: Radius.circular(12.0),
-      );
-    } else if (index == 0) {
-      return BorderRadius.circular(12.0);
-    } else if (index == length - 1) {
-      return BorderRadius.only(
-        bottomLeft: Radius.circular(12.0),
-        bottomRight: Radius.circular(12.0),
-      );
-    } else {
-      return BorderRadius.zero;
-    }
-  }
+  static BorderRadius getRadius(int index, int length) =>
+      settingsGroupRadius(index, length);
 
   @override
   State<SettingsTileWidget> createState() => _SettingsTileWidgetState();
