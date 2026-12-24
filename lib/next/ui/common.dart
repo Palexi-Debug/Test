@@ -38,11 +38,24 @@ class StatusLine extends StatelessWidget {
 class LessonRow extends StatelessWidget {
   final DayLesson lesson;
   final bool highlight;
-  const LessonRow(this.lesson, {super.key, this.highlight = false});
+  /// Feste Schriftfarbe, wenn die Zeile auf einer Fachfarbe liegt.
+  final Color? foreground;
+  const LessonRow(
+    this.lesson, {
+    super.key,
+    this.highlight = false,
+    this.foreground,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final base = Theme.of(context);
+    final fg = foreground;
+    final theme = fg == null
+        ? base
+        : base.copyWith(
+            textTheme: base.textTheme.apply(bodyColor: fg, displayColor: fg),
+          );
     final scheme = theme.colorScheme;
     final muted = lesson.cancelled;
     final details = [
@@ -55,7 +68,9 @@ class LessonRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: highlight
+        color: fg != null
+            ? null
+            : highlight
             ? scheme.primaryContainer
             : lesson.substituted
             ? scheme.tertiaryContainer
@@ -81,7 +96,7 @@ class LessonRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
                     decoration: muted ? TextDecoration.lineThrough : null,
-                    color: muted ? scheme.outline : null,
+                    color: fg ?? (muted ? scheme.outline : null),
                   ),
                 ),
                 if (details.isNotEmpty)
@@ -90,7 +105,7 @@ class LessonRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: muted ? scheme.error : scheme.onSurfaceVariant,
+                      color: fg ?? (muted ? scheme.error : scheme.onSurfaceVariant),
                     ),
                   ),
               ],

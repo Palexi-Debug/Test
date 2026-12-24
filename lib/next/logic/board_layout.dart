@@ -1,7 +1,18 @@
 import 'dart:convert';
 
 /// Kacheln, die auf dem Start-Brett liegen können.
-enum TileKind { now, substitutions, today }
+enum TileKind {
+  now,
+  substitutions,
+  today,
+  plan,
+  messages,
+  lessons,
+  calendar,
+  files,
+  groups,
+  moodle,
+}
 
 const int boardColumns = 4;
 const int minTileWidth = 2;
@@ -41,6 +52,13 @@ class BoardLayout {
   static const BoardLayout standard = BoardLayout([
     BoardTile(TileKind.now, 4, 2),
     BoardTile(TileKind.substitutions, 4, 3),
+    BoardTile(TileKind.plan, 2, 2),
+    BoardTile(TileKind.messages, 2, 2),
+    BoardTile(TileKind.lessons, 2, 2),
+    BoardTile(TileKind.calendar, 2, 2),
+    BoardTile(TileKind.files, 2, 2),
+    BoardTile(TileKind.groups, 2, 2),
+    BoardTile(TileKind.moodle, 2, 2),
     BoardTile(TileKind.today, 4, 4),
   ]);
 

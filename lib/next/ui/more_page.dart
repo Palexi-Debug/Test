@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lanis/features/auth/auth_controller.dart';
 import 'package:lanis/utils/version_label.dart';
+import 'package:lanis/widgets/app_kit.dart';
 import 'package:liblanis/liblanis.dart';
 
 import '../data/prefs.dart';
+import 'lesson_dialogs.dart';
 
 const List<Color> _seeds = [
   Colors.indigo,
@@ -16,43 +18,133 @@ const List<Color> _seeds = [
   Colors.deepPurple,
 ];
 
-/// Aussehen, Konto und Infos.
-class MorePage extends ConsumerWidget {
-  const MorePage({super.key});
-
-  Future<void> _logout(BuildContext context, WidgetRef ref) async {
-    final account = ref.read(activeAccountProvider);
-    if (account == null) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Abmelden?'),
-        content: const Text(
-          'Das Konto und die gespeicherten Daten werden von diesem Gerät entfernt.',
+/// Das aufklappbare Menü hinter "Mehr".
+Future<void> showMoreMenu(BuildContext context, WidgetRef ref) async {
+  final account = ref.read(activeAccountProvider);
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (sheet) {
+      AppNavTile entry(
+        IconData icon,
+        String title,
+        String subtitle,
+        String value,
+      ) => AppNavTile(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        onTap: () => Navigator.pop(sheet, value),
+      );
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppGroup(
+                children: [
+                  ListTile(
+                    leading: const AppIconBadge(Icons.person_rounded),
+                    title: Text(account?.username ?? ''),
+                    subtitle: Text(account?.schoolName ?? ''),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AppGroup(
+                children: [
+                  entry(
+                    Icons.palette_rounded,
+                    'Aussehen',
+                    'Hell, dunkel und Farbe',
+                    'look',
+                  ),
+                  entry(
+                    Icons.visibility_off_rounded,
+                    'Ausgeblendete Stunden',
+                    'Wieder einblenden',
+                    'hidden',
+                  ),
+                  entry(
+                    Icons.info_rounded,
+                    'Version',
+                    versionLabel(),
+                    'version',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AppGroup(
+                children: [
+                  entry(
+                    Icons.logout_rounded,
+                    'Abmelden',
+                    'Konto von diesem Gerät entfernen',
+                    'logout',
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Abmelden'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await ref
-        .read(authControllerProvider.notifier)
-        .removeAccountAndContinue(account.localId);
+      );
+    },
+  );
+  if (action == null || !context.mounted) return;
+  switch (action) {
+    case 'look':
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AppearancePage()),
+      );
+    case 'version':
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const VersionInfoPage()),
+      );
+    case 'hidden':
+      await showHiddenLessons(context);
+    case 'logout':
+      await _logout(context, ref);
   }
+}
+
+Future<void> _logout(BuildContext context, WidgetRef ref) async {
+  final account = ref.read(activeAccountProvider);
+  if (account == null) return;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Abmelden?'),
+      content: const Text(
+        'Das Konto und die gespeicherten Daten werden von diesem Gerät entfernt.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Abbrechen'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Abmelden'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  await ref
+      .read(authControllerProvider.notifier)
+      .removeAccountAndContinue(account.localId);
+}
+
+class AppearancePage extends ConsumerWidget {
+  const AppearancePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(prefsProvider);
     final controller = ref.read(prefsProvider.notifier);
-    final account = ref.watch(activeAccountProvider);
     final scheme = Theme.of(context).colorScheme;
 
     Widget swatch(int value, Color color, IconData? icon) => InkWell(
@@ -69,7 +161,7 @@ class MorePage extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mehr')),
+      appBar: AppBar(title: const Text('Aussehen')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -106,28 +198,37 @@ class MorePage extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.person),
-              title: Text(account?.username ?? ''),
-              subtitle: Text(account?.schoolName ?? ''),
-              trailing: TextButton(
-                onPressed: () => _logout(context, ref),
-                child: const Text('Abmelden'),
+        ],
+      ),
+    );
+  }
+}
+
+class VersionInfoPage extends StatelessWidget {
+  const VersionInfoPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Version')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          AppGroup(
+            children: [
+              ListTile(
+                leading: const AppIconBadge(Icons.info_rounded),
+                title: const Text('Schulportal Beta'),
+                subtitle: Text(versionLabel()),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: Text('Schulportal Beta · ${versionLabel()}'),
-              subtitle: const Text(
-                'Anmeldung und Portalzugriff stammen von Lanis Mobile (GPLv3).',
+              AppNavTile(
+                icon: Icons.description_rounded,
+                title: 'Lizenzen',
+                subtitle:
+                    'Anmeldung und Portalzugriff: Lanis Mobile (GPLv3)',
+                onTap: () => showLicensePage(context: context),
               ),
-              onTap: () => showLicensePage(context: context),
-            ),
+            ],
           ),
         ],
       ),

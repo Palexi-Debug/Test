@@ -6,7 +6,7 @@ import 'board_page.dart';
 import 'more_page.dart';
 import 'plan_page.dart';
 
-/// Die drei Bereiche; Start liegt in der Mitte.
+/// Plan und Start, rechts das Menü "Mehr"; Start liegt in der Mitte.
 class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
 
@@ -45,11 +45,21 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       child: Scaffold(
         body: IndexedStack(
           index: _index,
-          children: const [PlanPage(), BoardPage(), MorePage()],
+          children: [
+            const PlanPage(),
+            BoardPage(onOpenPlan: () => setState(() => _index = 0)),
+          ],
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
+          onDestinationSelected: (i) {
+            // "Mehr" klappt nur auf, die Seite darunter bleibt.
+            if (i == 2) {
+              showMoreMenu(context, ref);
+            } else {
+              setState(() => _index = i);
+            }
+          },
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.calendar_view_day_outlined),

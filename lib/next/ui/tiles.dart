@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liblanis/liblanis.dart';
 
 import '../data/feeds.dart';
+import '../data/prefs.dart';
 import '../logic/board_layout.dart';
+import '../logic/plan_edits.dart';
 import '../logic/school_day.dart';
 import 'common.dart';
 
@@ -11,7 +13,49 @@ String tileTitle(TileKind kind) => switch (kind) {
   TileKind.now => 'Jetzt',
   TileKind.substitutions => 'Vertretungen',
   TileKind.today => 'Stunden',
+  TileKind.plan => 'Plan',
+  TileKind.messages => 'Nachrichten',
+  TileKind.lessons => 'Unterricht',
+  TileKind.calendar => 'Kalender',
+  TileKind.files => 'Dateien',
+  TileKind.groups => 'Lerngruppen',
+  TileKind.moodle => 'Moodle',
 };
+
+IconData tileIcon(TileKind kind) => switch (kind) {
+  TileKind.now => Icons.schedule_rounded,
+  TileKind.substitutions => Icons.swap_horiz_rounded,
+  TileKind.today => Icons.view_agenda_rounded,
+  TileKind.plan => Icons.timelapse_rounded,
+  TileKind.messages => Icons.forum_rounded,
+  TileKind.lessons => Icons.school_rounded,
+  TileKind.calendar => Icons.calendar_month_rounded,
+  TileKind.files => Icons.folder_rounded,
+  TileKind.groups => Icons.groups_rounded,
+  TileKind.moodle => Icons.menu_book_rounded,
+};
+
+/// Gibt es den Bereich in der neuen App schon?
+bool tileReady(TileKind kind) => switch (kind) {
+  TileKind.now ||
+  TileKind.substitutions ||
+  TileKind.today ||
+  TileKind.plan => true,
+  _ => false,
+};
+
+/// Hintergrund und Schrift je Kachel, wie bei den früheren Kacheln.
+(Color, Color) tileColors(ColorScheme s, TileKind kind) {
+  if (!tileReady(kind)) return (s.surfaceContainerHighest, s.outline);
+  return switch (kind) {
+    TileKind.now || TileKind.plan => (
+      s.primaryContainer,
+      s.onPrimaryContainer,
+    ),
+    TileKind.substitutions => (s.tertiaryContainer, s.onTertiaryContainer),
+    _ => (s.secondaryContainer, s.onSecondaryContainer),
+  };
+}
 
 /// Inhalt einer Kachel. Passt die Kachel nicht, wird innen gescrollt.
 class TileContent extends ConsumerWidget {
@@ -21,27 +65,83 @@ class TileContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final base = Theme.of(context);
+    final (_, foreground) = tileColors(base.colorScheme, kind);
+    final theme = base.copyWith(
+      textTheme: base.textTheme.apply(
+        bodyColor: foreground,
+        displayColor: foreground,
+      ),
+    );
+    if (kind == TileKind.plan || !tileReady(kind)) {
+      return _shortcut(theme, foreground);
+    }
+    final edits = ref.watch(prefsProvider.select((p) => p.edits));
     final timetable = ref.watch(timetableFeedProvider).value;
     final subs = ref.watch(substitutionFeedProvider).value;
-    final (title, body) = switch (kind) {
-      TileKind.now => ('Jetzt', _now(context, timetable, subs?.data)),
-      TileKind.substitutions => ('Vertretungen', _subs(context, subs)),
-      TileKind.today => _day(context, timetable, subs?.data),
-    };
+    return Theme(
+      data: theme,
+      // Builder, damit die Inhalte die Kachelfarben erben.
+      child: Builder(
+        builder: (context) {
+          final (title, body) = switch (kind) {
+            TileKind.substitutions => ('Vertretungen', _subs(context, subs)),
+            TileKind.today => _day(context, timetable, subs?.data, edits),
+            _ => ('Jetzt', _now(context, timetable, subs?.data, edits)),
+          };
+          return DefaultTextStyle.merge(
+            style: TextStyle(color: foreground),
+            child: _frame(theme, foreground, title, body),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _shortcut(ThemeData theme, Color foreground) {
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(tileIcon(kind), size: 32, color: foreground),
+          const Spacer(),
+          Text(
+            tileTitle(kind),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (!tileReady(kind))
+            Text('kommt noch', style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+
+  Widget _frame(ThemeData theme, Color foreground, String title, Widget body) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              Icon(tileIcon(kind), size: 18, color: foreground),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Expanded(child: SingleChildScrollView(child: body)),
@@ -60,10 +160,16 @@ class TileContent extends ConsumerWidget {
     BuildContext context,
     Feed<TimeTable>? feed,
     SubstitutionPlan? subs,
+    PlanEdits edits,
   ) {
     final table = feed?.data;
     if (table == null) return _hint(feed, '');
-    final lessons = lessonsForDay(timetable: table, subs: subs, date: now);
+    final lessons = lessonsForDay(
+      timetable: table,
+      subs: subs,
+      date: now,
+      edits: edits,
+    );
     final state = nowAndNext(lessons, now.hour * 60 + now.minute);
     final text = Theme.of(context).textTheme;
     final current = state.current;
@@ -146,17 +252,28 @@ class TileContent extends ConsumerWidget {
     BuildContext context,
     Feed<TimeTable>? feed,
     SubstitutionPlan? subs,
+    PlanEdits edits,
   ) {
     final table = feed?.data;
     if (table == null) return ('Heute', _hint(feed, ''));
     var date = DateTime(now.year, now.month, now.day);
-    var lessons = lessonsForDay(timetable: table, subs: subs, date: date);
+    var lessons = lessonsForDay(
+      timetable: table,
+      subs: subs,
+      date: date,
+      edits: edits,
+    );
     final minutes = now.hour * 60 + now.minute;
     var title = 'Heute';
     if (lessons.every((l) => l.end <= minutes)) {
       for (var i = 1; i <= 7; i++) {
         final next = DateTime(now.year, now.month, now.day + i);
-        final found = lessonsForDay(timetable: table, subs: subs, date: next);
+        final found = lessonsForDay(
+          timetable: table,
+          subs: subs,
+          date: next,
+          edits: edits,
+        );
         if (found.isEmpty) continue;
         lessons = found;
         date = next;

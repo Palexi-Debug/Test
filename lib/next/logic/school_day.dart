@@ -3,9 +3,17 @@ import 'package:lanis/applets/timetable/student/apply_substitutions.dart';
 import 'package:lanis/applets/timetable/student/cancelled.dart';
 import 'package:lanis/applets/timetable/student/timetable_week_selection.dart';
 
+import 'plan_edits.dart';
+
 /// Eine Unterrichtsstunde eines bestimmten Tages, fertig zum Anzeigen.
 class DayLesson {
   final String name;
+
+  /// Fach laut Plan (bleibt bei Vertretung gleich), für Farbe und Ausblenden.
+  final String subject;
+
+  /// Gesetzt bei selbst angelegten Stunden.
+  final CustomLesson? custom;
   final String room;
   final String teacher;
 
@@ -24,6 +32,8 @@ class DayLesson {
     required this.name,
     required this.start,
     required this.end,
+    String? subject,
+    this.custom,
     this.room = '',
     this.teacher = '',
     this.hours = const {},
@@ -31,7 +41,7 @@ class DayLesson {
     this.substituted = false,
     this.note,
     this.badge,
-  });
+  }) : subject = subject ?? name;
 
   String get hoursLabel {
     if (hours.isEmpty) return '';
@@ -57,15 +67,33 @@ List<DayLesson> lessonsForDay({
   required TimeTable timetable,
   required SubstitutionPlan? subs,
   required DateTime date,
+  PlanEdits edits = const PlanEdits(),
 }) {
   final own = timetable.planForOwn;
   final plan = own != null && own.any((d) => d.isNotEmpty)
       ? own
       : timetable.planForAll ?? const <TimetableDay>[];
   final rows = timetable.hours ?? const <TimeTableRow>[];
+  String clean(String? s) =>
+      (s ?? '').replaceAll(RegExp(r'<[^>]*>'), '').trim();
+  int startOf(TimetableSubject l) => l.startTime.hour * 60 + l.startTime.minute;
+  // Ausgeblendetes vorher entfernen; Fachnamen für Vertretungen merken.
+  final subjects = <String, String>{};
+  final visible = <TimetableDay>[
+    for (var d = 0; d < plan.length; d++)
+      [
+        for (final l in plan[d])
+          if (!edits.isHidden(d + 1, startOf(l), clean(l.name))) l,
+      ],
+  ];
+  for (var d = 0; d < visible.length; d++) {
+    for (final l in visible[d]) {
+      subjects['$d|${startOf(l)}|${l.id}'] = clean(l.name);
+    }
+  }
   final weekStart = timetableWeekStart(date);
   final replaced = applySubstitutions(
-    plan: plan,
+    plan: visible,
     hours: rows,
     subs: subs,
     weekStart: weekStart,
@@ -77,7 +105,6 @@ List<DayLesson> lessonsForDay({
       : null;
   final data = TimeTableData(replaced, timetable, const {}, badge);
   final index = data.weekdayIndices.indexOf(date.weekday - 1);
-  if (index < 0) return const [];
 
   final cancels = <Substitution>[
     for (final day in subs?.days ?? const <SubstitutionDay>[])
@@ -85,11 +112,20 @@ List<DayLesson> lessonsForDay({
         ...day.substitutions.where(isCancelSubstitution),
   ];
 
-  String clean(String? s) =>
-      (s ?? '').replaceAll(RegExp(r'<[^>]*>'), '').trim();
-
-  final result = <DayLesson>[];
-  for (final l in data.timetableDays[index]) {
+  final result = <DayLesson>[
+    for (final c in edits.custom)
+      if (c.weekday == date.weekday)
+        DayLesson(
+          name: c.name,
+          custom: c,
+          room: c.room,
+          teacher: c.teacher,
+          start: c.start,
+          end: c.end,
+        ),
+  ];
+  for (final l
+      in index < 0 ? const <TimetableSubject>[] : data.timetableDays[index]) {
     final hours = lessonHourNumbers(l, rows);
     final name = clean(l.name);
     final lower = name.toLowerCase();
@@ -104,9 +140,10 @@ List<DayLesson> lessonsForDay({
     result.add(
       DayLesson(
         name: name,
+        subject: subjects['${date.weekday - 1}|${startOf(l)}|${l.id}'],
         room: clean(l.raum),
         teacher: clean(l.lehrer),
-        start: l.startTime.hour * 60 + l.startTime.minute,
+        start: startOf(l),
         end: l.endTime.hour * 60 + l.endTime.minute,
         hours: hours,
         cancelled: cancelled,

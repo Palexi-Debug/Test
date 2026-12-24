@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lanis/next/logic/board_layout.dart';
+import 'package:lanis/next/logic/plan_edits.dart';
 import 'package:lanis/next/logic/school_day.dart';
 import 'package:liblanis/liblanis.dart';
 
@@ -78,15 +79,66 @@ void main() {
     });
   });
 
+  group('Eigene Änderungen', () {
+    const custom = CustomLesson(
+      weekday: 1,
+      name: 'AG',
+      start: 14 * 60,
+      end: 15 * 60,
+    );
+
+    test('ausgeblendet verschwindet, eigene Stunde kommt dazu', () {
+      final edits = PlanEdits(
+        hiddenSlots: {PlanEdits.slotKey(1, 8 * 60, 'Mathe')},
+        custom: const [custom],
+      );
+      final lessons = lessonsForDay(
+        timetable: table,
+        subs: null,
+        date: monday,
+        edits: edits,
+      );
+      expect(lessons.map((l) => l.name), ['Deutsch', 'AG']);
+    });
+
+    test('alles ausgeblendet lässt eigene Stunden stehen', () {
+      const edits = PlanEdits(
+        hiddenSubjects: {'Mathe', 'Deutsch'},
+        custom: [custom],
+      );
+      final lessons = lessonsForDay(
+        timetable: table,
+        subs: null,
+        date: monday,
+        edits: edits,
+      );
+      expect(lessons.single.custom, isNotNull);
+    });
+
+    test('Speichern und Laden', () {
+      final edits = const PlanEdits(
+        hiddenSubjects: {'Sport'},
+        custom: [custom],
+      ).setColor('Mathe', 0xFF112233);
+      expect(PlanEdits.decode(edits.encode()).encode(), edits.encode());
+      expect(PlanEdits.decode('kaputt').custom, isEmpty);
+    });
+  });
+
   group('Brett', () {
     test('Kacheln überlappen nicht', () {
       final layout = BoardLayout.standard
           .resize(TileKind.now, 2, 3)
           .resize(TileKind.substitutions, 2, 2);
-      final slots = layout.pack();
-      expect((slots[0].x, slots[0].y), (0, 0));
-      expect((slots[1].x, slots[1].y), (2, 0));
-      expect((slots[2].x, slots[2].y), (0, 3));
+      final cells = <(int, int)>{};
+      for (final s in layout.pack()) {
+        for (var x = s.x; x < s.x + s.tile.width; x++) {
+          for (var y = s.y; y < s.y + s.tile.height; y++) {
+            expect(x, lessThan(boardColumns));
+            expect(cells.add((x, y)), isTrue);
+          }
+        }
+      }
     });
 
     test('Größe bleibt in den Grenzen', () {
@@ -101,7 +153,7 @@ void main() {
       final loaded = BoardLayout.decode(layout.encode());
       expect(loaded.encode(), layout.encode());
       expect(loaded.tiles.first.kind, TileKind.today);
-      expect(loaded.pack().length, 2);
+      expect(loaded.pack().length, TileKind.values.length - 1);
     });
 
     test('kaputte Daten ergeben das Standard-Brett', () {

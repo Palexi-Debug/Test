@@ -19,7 +19,9 @@ class _ResizeHandle {
 
 /// Das Start-Brett: Kacheln verschieben, vergrößern und ausblenden.
 class BoardPage extends ConsumerStatefulWidget {
-  const BoardPage({super.key});
+  /// Antippen einer Kachel, die zum Plan führt.
+  final VoidCallback onOpenPlan;
+  const BoardPage({super.key, required this.onOpenPlan});
 
   @override
   ConsumerState<BoardPage> createState() => _BoardPageState();
@@ -48,6 +50,12 @@ class _BoardPageState extends ConsumerState<BoardPage> {
     _tick.cancel();
     super.dispose();
   }
+
+  static String _greeting(DateTime now) => now.hour < 11
+      ? 'Guten Morgen'
+      : now.hour < 17
+      ? 'Guten Tag'
+      : 'Guten Abend';
 
   void _save(BoardLayout board) =>
       ref.read(prefsProvider.notifier).setBoard(board);
@@ -80,6 +88,15 @@ class _BoardPageState extends ConsumerState<BoardPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Text(
+                _greeting(_now),
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
             StatusLine(
               fetchedAt: feed?.fetchedAt,
               offline: feed?.offline ?? false,
@@ -120,7 +137,16 @@ class _BoardPageState extends ConsumerState<BoardPage> {
                           child: _editing
                               ? _editable(board, s.tile, column)
                               : Card(
-                                  child: TileContent(s.tile.kind, now: _now),
+                                  color: tileColors(
+                                    Theme.of(context).colorScheme,
+                                    s.tile.kind,
+                                  ).$1,
+                                  child: InkWell(
+                                    onTap: tileReady(s.tile.kind)
+                                        ? widget.onOpenPlan
+                                        : null,
+                                    child: TileContent(s.tile.kind, now: _now),
+                                  ),
                                 ),
                         ),
                     ],
@@ -151,6 +177,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
   Widget _editable(BoardLayout board, BoardTile tile, double column) {
     final scheme = Theme.of(context).colorScheme;
     final card = Card(
+      color: tileColors(scheme, tile.kind).$1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
         side: BorderSide(color: scheme.primary, width: 2),
