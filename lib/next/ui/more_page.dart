@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lanis/features/auth/auth_controller.dart';
 import 'package:lanis/utils/version_label.dart';
 import 'package:lanis/widgets/app_kit.dart';
+import 'package:lanis/widgets/book_logo.dart';
 import 'package:liblanis/liblanis.dart';
 
 import '../data/prefs.dart';
-import 'lesson_dialogs.dart';
+import 'settings_page.dart';
 
 const List<Color> _seeds = [
   Colors.indigo,
@@ -57,33 +57,16 @@ Future<void> showMoreMenu(BuildContext context, WidgetRef ref) async {
               AppGroup(
                 children: [
                   entry(
-                    Icons.palette_rounded,
-                    'Aussehen',
-                    'Hell, dunkel und Farbe',
-                    'look',
-                  ),
-                  entry(
-                    Icons.visibility_off_rounded,
-                    'Ausgeblendete Stunden',
-                    'Wieder einblenden',
-                    'hidden',
+                    Icons.settings_rounded,
+                    'Einstellungen',
+                    'Aussehen, Plan, Experimentell, Abmelden',
+                    'settings',
                   ),
                   entry(
                     Icons.info_rounded,
                     'Version',
                     versionLabel(),
                     'version',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              AppGroup(
-                children: [
-                  entry(
-                    Icons.logout_rounded,
-                    'Abmelden',
-                    'Konto von diesem Gerät entfernen',
-                    'logout',
                   ),
                 ],
               ),
@@ -94,48 +77,13 @@ Future<void> showMoreMenu(BuildContext context, WidgetRef ref) async {
     },
   );
   if (action == null || !context.mounted) return;
-  switch (action) {
-    case 'look':
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const AppearancePage()),
-      );
-    case 'version':
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const VersionInfoPage()),
-      );
-    case 'hidden':
-      await showHiddenLessons(context);
-    case 'logout':
-      await _logout(context, ref);
-  }
-}
-
-Future<void> _logout(BuildContext context, WidgetRef ref) async {
-  final account = ref.read(activeAccountProvider);
-  if (account == null) return;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Abmelden?'),
-      content: const Text(
-        'Das Konto und die gespeicherten Daten werden von diesem Gerät entfernt.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Abbrechen'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Abmelden'),
-        ),
-      ],
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => action == 'settings'
+          ? const SettingsPage()
+          : const VersionInfoPage(),
     ),
   );
-  if (ok != true) return;
-  await ref
-      .read(authControllerProvider.notifier)
-      .removeAccountAndContinue(account.localId);
 }
 
 class AppearancePage extends ConsumerWidget {
@@ -214,6 +162,9 @@ class VersionInfoPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          const SizedBox(height: 8),
+          const Center(child: AnimatedBookLogo(size: 110)),
+          const SizedBox(height: 16),
           AppGroup(
             children: [
               ListTile(

@@ -7,6 +7,7 @@ import '../logic/plan_edits.dart';
 import '../logic/school_day.dart';
 import 'common.dart';
 import 'lesson_dialogs.dart';
+import 'week_page.dart';
 
 /// Stundenplan der Woche, ein Tag je Ansicht, mit Vertretungen.
 class PlanPage extends ConsumerStatefulWidget {
@@ -78,6 +79,13 @@ class _PlanPageState extends ConsumerState<PlanPage> {
       appBar: AppBar(
         title: const Text('Plan'),
         actions: [
+          IconButton(
+            tooltip: 'Ganze Woche im Vollbild',
+            icon: const Icon(Icons.fullscreen),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const WeekPage()),
+            ),
+          ),
           if (hasHidden)
             IconButton(
               tooltip: 'Ausgeblendete Stunden',

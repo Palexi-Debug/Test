@@ -19,7 +19,6 @@ String tileTitle(TileKind kind) => switch (kind) {
   TileKind.calendar => 'Kalender',
   TileKind.files => 'Dateien',
   TileKind.groups => 'Lerngruppen',
-  TileKind.moodle => 'Moodle',
 };
 
 IconData tileIcon(TileKind kind) => switch (kind) {
@@ -32,7 +31,6 @@ IconData tileIcon(TileKind kind) => switch (kind) {
   TileKind.calendar => Icons.calendar_month_rounded,
   TileKind.files => Icons.folder_rounded,
   TileKind.groups => Icons.groups_rounded,
-  TileKind.moodle => Icons.menu_book_rounded,
 };
 
 /// Gibt es den Bereich in der neuen App schon?
@@ -99,25 +97,39 @@ class TileContent extends ConsumerWidget {
   }
 
   Widget _shortcut(ThemeData theme, Color foreground) {
-    return Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(tileIcon(kind), size: 32, color: foreground),
-          const Spacer(),
-          Text(
-            tileTitle(kind),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final small = box.maxWidth < 130;
+        // Text darf schrumpfen, damit er in schmale Kacheln passt.
+        Widget fit(String text, TextStyle? style) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(text, maxLines: 1, style: style),
+        );
+        return Padding(
+          padding: EdgeInsets.all(small ? 6 : 14),
+          child: Column(
+            mainAxisAlignment: small
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.end,
+            crossAxisAlignment: small
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            children: [
+              Icon(tileIcon(kind), size: small ? 28 : 32, color: foreground),
+              const SizedBox(height: 6),
+              fit(
+                tileTitle(kind),
+                (small
+                        ? theme.textTheme.labelMedium
+                        : theme.textTheme.titleMedium)
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (!tileReady(kind))
+                fit('kommt noch', theme.textTheme.labelSmall),
+            ],
           ),
-          if (!tileReady(kind))
-            Text('kommt noch', style: theme.textTheme.bodySmall),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -181,19 +193,38 @@ class TileContent extends ConsumerWidget {
       );
     }
     final main = current ?? next!;
+    final minutes = now.hour * 60 + now.minute;
+    final until = main.start - minutes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(main.name, style: text.headlineSmall),
+        Text(
+          main.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
         Text(
           [
-            current != null
-                ? 'bis ${clock(main.end)}'
-                : 'ab ${clock(main.start)}',
+            if (current != null)
+              'noch ${main.end - minutes} Min (bis ${clock(main.end)})'
+            else if (until <= 60)
+              'in $until Min (${clock(main.start)})'
+            else
+              'ab ${clock(main.start)}',
             if (main.room.isNotEmpty) main.room,
             if (main.teacher.isNotEmpty) main.teacher,
           ].join(' · '),
         ),
+        if (current != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: LinearProgressIndicator(
+              value: (minutes - main.start) / (main.end - main.start),
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
         if (current != null && next != null)
           Text(
             'Danach: ${next.name} um ${clock(next.start)}',

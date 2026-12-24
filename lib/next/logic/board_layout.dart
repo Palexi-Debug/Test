@@ -11,11 +11,18 @@ enum TileKind {
   calendar,
   files,
   groups,
-  moodle,
 }
 
 const int boardColumns = 4;
 const int minTileWidth = 2;
+
+/// Verknüpfungen dürfen schmaler sein als Kacheln mit Inhalt.
+bool isShortcut(TileKind kind) => switch (kind) {
+  TileKind.now || TileKind.substitutions || TileKind.today => false,
+  _ => true,
+};
+
+int minWidthOf(TileKind kind) => isShortcut(kind) ? 1 : minTileWidth;
 const int minTileHeight = 2;
 const int maxTileHeight = 8;
 
@@ -31,7 +38,7 @@ class BoardTile {
 
   BoardTile copyWith({int? width, int? height, bool? visible}) => BoardTile(
     kind,
-    (width ?? this.width).clamp(minTileWidth, boardColumns),
+    (width ?? this.width).clamp(minWidthOf(kind), boardColumns),
     (height ?? this.height).clamp(minTileHeight, maxTileHeight),
     visible: visible ?? this.visible,
   );
@@ -51,15 +58,14 @@ class BoardLayout {
 
   static const BoardLayout standard = BoardLayout([
     BoardTile(TileKind.now, 4, 2),
-    BoardTile(TileKind.substitutions, 4, 3),
-    BoardTile(TileKind.plan, 2, 2),
-    BoardTile(TileKind.messages, 2, 2),
-    BoardTile(TileKind.lessons, 2, 2),
-    BoardTile(TileKind.calendar, 2, 2),
-    BoardTile(TileKind.files, 2, 2),
-    BoardTile(TileKind.groups, 2, 2),
-    BoardTile(TileKind.moodle, 2, 2),
-    BoardTile(TileKind.today, 4, 4),
+    BoardTile(TileKind.substitutions, 4, 2),
+    BoardTile(TileKind.plan, 1, 2),
+    BoardTile(TileKind.messages, 1, 2),
+    BoardTile(TileKind.lessons, 1, 2),
+    BoardTile(TileKind.calendar, 1, 2),
+    BoardTile(TileKind.files, 1, 2),
+    BoardTile(TileKind.groups, 1, 2),
+    BoardTile(TileKind.today, 4, 4, visible: false),
   ]);
 
   BoardLayout _replace(TileKind kind, BoardTile Function(BoardTile) change) =>

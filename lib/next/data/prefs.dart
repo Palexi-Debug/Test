@@ -46,7 +46,7 @@ class PrefsController extends Notifier<Prefs> {
           ThemeMode.values.asNameMap()[store.getString('next.theme')] ??
           ThemeMode.system,
       seed: int.tryParse(store.getString('next.seed') ?? '') ?? 0,
-      board: BoardLayout.decode(store.getString('next.board')),
+      board: BoardLayout.decode(store.getString('next.board2')),
       edits: PlanEdits.decode(store.getString('next.plan')),
     );
   }
@@ -62,7 +62,7 @@ class PrefsController extends Notifier<Prefs> {
   }
 
   void setBoard(BoardLayout board) {
-    _store.setString('next.board', board.encode());
+    _store.setString('next.board2', board.encode());
     state = state.copyWith(board: board);
   }
 
